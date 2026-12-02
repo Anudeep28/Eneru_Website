@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# eneru-env-set — safely set a key in the CRM's .env, then repair and restart.
+#
+# Installed as: /usr/local/bin/eneru-env-set  (root:root 0755)
+#
+#   sudo install -m 755 -o root -g root deploy/eneru-env-set /usr/local/bin/eneru-env-set
+#
+#   Usage:  sudo eneru-env-set SMTP_PASS      # prompts, no echo
+#           sudo eneru-env-set KEY=value      # value lands in shell history!
+#
+# WHY THIS EXISTS
+#   Hand-editing .env rewrites the file and can reset its group, leaving the
+#   service user unable to read it. The app then dies with the misleading
+#   "Cannot reach PostgreSQL". This helper always repairs ownership and mode,
+#   runs the preflight, restarts, and verifies health — so that class of outage
+#   cannot be introduced by a config change.
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+APP_DIR=${APP_DIR:-/opt/eneru-crm}
+ENV_FILE=${ENV_FILE:-$APP_DIR/.env}
+SERVICE=${SERVICE:-eneru-crm}
+OWNER=${OWNER:-anudeep}
+GROUP=${GROUP:-eneru}
+MODE=${MODE:-640}
+HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:3100/api/health}
+PREFLIGHT=${PREFLIGHT:-/usr/local/bin/eneru-crm-preflight.sh}
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run with sudo:  sudo $0 KEY" >&2
+  exit 1
+fi
+
+if [ $# -eq 1 ] && [[ "$1" == *=* ]]; then
+  KEY=${1%%=*}
+  VALUE=${1#*=}
+elif [ $# -eq 1 ]; then
+  KEY=$1
+  read -rsp "$KEY: " VALUE
+  echo
+else
+  echo "Usage: sudo $0 KEY   |   sudo $0 KEY=value" >&2
+  exit 2
+fi
+
+[[ "$KEY" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { echo "Invalid key name: $KEY" >&2; exit 2; }
+[ -f "$ENV_FILE" ] || { echo "No such file: $ENV_FILE" >&2; exit 1; }
+
+# Rewrite in place, preserving every other line.
+if grep -q "^${KEY}=" "$ENV_FILE"; then
+  python3 - "$ENV_FILE" "$KEY" "$VALUE" <<'PY'
+import re, sys
+path, key, val = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(path).read()
+s = re.sub(rf'^{re.escape(key)}=.*$', f'{key}={val}', s, count=1, flags=re.M)
+open(path, 'w').write(s)
+PY
+else
+  printf '%s=%s\n' "$KEY" "$VALUE" >> "$ENV_FILE"
+fi
+
+# ALWAYS repair what the edit may have broken.
+chown "$OWNER:$GROUP" "$ENV_FILE"
+chmod "$MODE" "$ENV_FILE"
+
+echo "set $KEY (value length ${#VALUE})"
+stat -c '  perms: %U:%G %a' "$ENV_FILE"
+
+echo "running preflight + restart..."
+"$PREFLIGHT"
+systemctl restart "$SERVICE"
+sleep 4
+
+if systemctl is-active --quiet "$SERVICE"; then
+  echo "  service: active"
+  curl -fsS --max-time 8 "$HEALTH_URL" && echo
+else
+  echo "  service FAILED to start — journalctl -u $SERVICE -n 30" >&2
+  exit 1
+fi

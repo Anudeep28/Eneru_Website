@@ -1,23 +1,37 @@
 [Unit]
 Description=Eneru website + CRM (eneruopc.in)
-Documentation=file:///var/www/eneru-crm/README.md
-After=network-online.target postgresql.service
+Documentation=file:///opt/eneru-crm/README.md
+After=network-online.target docker.service
 Wants=network-online.target
+Requires=docker.service
 
 [Service]
 Type=simple
 User=eneru
 Group=eneru
-WorkingDirectory=/var/www/eneru-crm
+WorkingDirectory=/opt/eneru-crm
 Environment=NODE_ENV=production
+
+# Refuse to start if the service user cannot read .env. Converts a cryptic
+# "Cannot reach PostgreSQL" crash-loop into one actionable message.
+# See deploy/eneru-crm-preflight.sh.
+ExecStartPre=/usr/local/bin/eneru-crm-preflight.sh
 ExecStart=/usr/bin/node server/index.js
+
 Restart=always
 RestartSec=3
-# hardening — the app only needs to read its own directory and talk to Postgres
+# Stop hammering if the config is broken; systemd gives up after 5 tries in 10 min.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+# Hardening — the app only needs to read its own directory and talk to Postgres.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=full
+
+# Memory ceiling so this app cannot starve other services on the same host.
+MemoryMax=1200M
 
 [Install]
 WantedBy=multi-user.target
