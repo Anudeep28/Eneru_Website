@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eneru — Intelligence, engineered. AI systems, RAG, fine-tuning and software.</title>
+  <meta name="description" content="Eneru is an AI systems studio in India. We design and build AI solutions, embed AI in software, fine-tune models, implement RAG and knowledge assistants, ship chatbots, and build websites and product interfaces.">
+  <meta name="theme-color" content="#04060f">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="index, follow">
+  <meta property="og:title" content="Eneru — Intelligence, engineered.">
+  <meta property="og:description" content="AI solutions, fine-tuned models, RAG knowledge systems, chatbots and the software that makes them usable.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.eneruopc.in/">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://www.eneruopc.in/">
+  <link rel="icon" href="/site/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/site/assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/site/assets/fonts/cormorant-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site/css/site.css">
+  <noscript><style>
+    #stage, .stage-fallback, .rail, .drag-cue, .scroll-cue { display: none }
+    .chapter { min-height: auto; padding: 96px 0 }
+    .topbar { position: static }
+    .noscript-note { display: block !important }
+  </style></noscript>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <canvas id="stage" class="stage" aria-hidden="true"></canvas>
+  <div class="stage-fallback" aria-hidden="true"></div>
+  <div class="grid-veil" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#arrival" aria-label="Eneru — home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <defs>
+            <linearGradient id="brand-g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/>
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="15" stroke="url(#brand-g)" stroke-opacity=".55" stroke-width="1.6"/>
+          <g stroke="url(#brand-g)" stroke-width="2.4" stroke-linecap="round">
+            <path d="M23 19h19M23 32h13M23 45h19"/>
+          </g>
+          <g fill="#e9eefc">
+            <circle cx="23" cy="19" r="3.2"/><circle cx="42" cy="19" r="3.2"/>
+            <circle cx="23" cy="32" r="3.2"/><circle cx="36" cy="32" r="3.2"/>
+            <circle cx="23" cy="45" r="3.2"/><circle cx="42" cy="45" r="3.2"/>
+          </g>
+          <circle cx="52" cy="32" r="2" fill="#22d3ee"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">Eneru</span>
+        <span class="brand-sub">AI systems studio · India</span>
+      </span>
+    </a>
+
+    <nav class="topnav" aria-label="Primary">
+      <a href="#model" data-nav="1">The model</a>
+      <a href="#capabilities" data-nav="2">Capabilities</a>
+      <a href="#sectors" data-nav="3">Use cases</a>
+      <a href="#stack" data-nav="4">Stack</a>
+      <a href="#process" data-nav="5">Process</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <a class="topbar-cta" href="#contact">Start a conversation <span aria-hidden="true">→</span></a>
+      <a class="topbar-login" href="/login" aria-label="Login to the Eneru CRM">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+          <rect x="3.2" y="7" width="9.6" height="6.4" rx="1.6"/><path d="M5.6 7V5.2a2.4 2.4 0 0 1 4.8 0V7"/>
+        </svg>
+        <span>Login</span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <nav aria-label="Mobile primary">
+      <a href="#arrival"><span>01</span>Arrival</a>
+      <a href="#model"><span>02</span>The model</a>
+      <a href="#capabilities"><span>03</span>Capabilities</a>
+      <a href="#sectors"><span>04</span>Use cases</a>
+      <a href="#stack"><span>05</span>Stack</a>
+      <a href="#process"><span>06</span>Process</a>
+      <a href="#contact"><span>07</span>Contact</a>
+    </nav>
+    <a class="btn btn--violet" href="#contact">Start a conversation <span aria-hidden="true">→</span></a>
+    <a class="btn btn--ghost btn--wide" href="/login">Login to the CRM <span aria-hidden="true">→</span></a>
+    <p class="mobile-menu__meta">Eneru · www.eneruopc.in<br><a href="mailto:bhagyashree@eneruopc.in">bhagyashree@eneruopc.in</a></p>
+  </div>
+
+  <aside class="rail" id="rail" aria-label="Chapters">
+    <span class="rail__line" aria-hidden="true"><i id="rail-progress"></i></span>
+    <ol class="rail__list">
+      <li><a href="#arrival" data-nav="0"><span>01</span><b>Arrival</b></a></li>
+      <li><a href="#model" data-nav="1"><span>02</span><b>Model</b></a></li>
+      <li><a href="#capabilities" data-nav="2"><span>03</span><b>Capabilities</b></a></li>
+      <li><a href="#sectors" data-nav="3"><span>04</span><b>Use cases</b></a></li>
+      <li><a href="#stack" data-nav="4"><span>05</span><b>Stack</b></a></li>
+      <li><a href="#process" data-nav="5"><span>06</span><b>Process</b></a></li>
+      <li><a href="#contact" data-nav="6"><span>07</span><b>Contact</b></a></li>
+    </ol>
+  </aside>
+
+  <p class="drag-cue" aria-hidden="true"><span></span>Drag to look around</p>
+
+  <main id="main">
+    <!-- ==================================================================
+         01 · ARRIVAL
+    =================================================================== -->
+    <section class="chapter chapter--entry" id="arrival" data-room="0" aria-labelledby="arrival-title">
+      <div class="scrim scrim--left" aria-hidden="true"></div>
+      <div class="chapter__inner">
+        <div class="chapter__copy">
+          <p class="kicker">Eneru <i>·</i> AI systems studio <i>·</i> India</p>
+          <h1 class="display display--hero" id="arrival-title">Intelligence,<br><em>engineered.</em></h1>
+          <p class="lede">We design, train and ship AI that has to work on a Tuesday: assistants that answer from your own documents, models tuned to your language and format, and software where the intelligence is part of the product rather than a demo bolted onto it.</p>
+          <p class="lede lede--tight">Every build is custom. We write it for your requirement, quote it once, deploy it straight into your systems, and hand over the source. No subscription, no per-seat pricing, no lock-in.</p>
+          <div class="actions">
+            <a class="btn btn--violet" href="#capabilities">Explore capabilities <span aria-hidden="true">→</span></a>
+            <a class="btn btn--ghost" href="#contact">Start with your data <span aria-hidden="true">→</span></a>
+            <button class="btn btn--quiet" id="tour-play" type="button">Play the tour <span aria-hidden="true">▶</span></button>
+          </div>
+          <p class="meta-line">Custom builds <i>·</i> Fixed quote <i>·</i> Deployed on your systems <i>·</i> No subscriptions</p>
+        </div>
+
+        <aside class="plate" aria-label="Studio summary">
+          <div class="plate__head"><span>EN</span><i>systems / dossier</i></div>
+          <dl class="plate__rows">
+            <div><dt>Studio</dt><dd>Eneru OPC<br>India</dd></div>
+            <div><dt>Practice</dt><dd>AI · software · web</dd></div>
+            <div><dt>Commercial</dt><dd>Fixed-quote custom build<br>No subscription</dd></div>
+            <div><dt>Delivery</dt><dd>Deployed on your systems</dd></div>
+            <div><dt>Trust</dt><dd>Evaluation before launch</dd></div>
+            <div><dt>Domain</dt><dd>eneruopc.in</dd></div>
+          </dl>
+          <div class="plate__foot"><span class="dot" aria-hidden="true"></span>Model-agnostic · Evaluated · Documented</div>
+        </aside>
+      </div>
+      <p class="scroll-cue" aria-hidden="true"><span></span>Scroll to travel <i>·</i> drag to look</p>
+    </section>
+
+    <!-- ==================================================================
+         02 · THE MODEL
+    =================================================================== -->
+    <section class="chapter chapter--model" id="model" data-room="1" aria-labelledby="model-title">
+      <div class="scrim scrim--left" aria-hidden="true"></div>
+      <div class="chapter__inner">
+        <div class="chapter__copy">
+          <p class="kicker">The honest part <i>·</i> how estimates work</p>
+          <h2 class="display" id="model-title">All models are <em>false.</em><br>Some are <em>useful.</em></h2>
+          <p class="statement">A model is a guess about something you cannot see yet: how long a build will take, what it will cost, where the risk sits. We estimate custom software for a living, so here is the honest version — <span id="quote-inline">“All models are false, some are useful.”</span> <span class="attrib">George E. P. Box</span>. The question is never whether an estimate is true. It is whether it is useful for the decision in front of you.</p>
+
+          <div class="estimate" id="estimate">
+            <div class="estimate__head">
+              <span class="estimate__label">A worked example <i>·</i> twelve past builds, one new one</span>
+              <button class="estimate__play" id="estimate-play" type="button" aria-pressed="false">Cycle models <span aria-hidden="true">▶</span></button>
+            </div>
+            <div class="estimate__tabs" id="estimate-tabs" role="tablist" aria-label="Which estimate?"></div>
+            <div class="estimate__verdict" role="tabpanel" aria-live="polite">
+              <p class="estimate__name" id="estimate-name">The average</p>
+              <p class="estimate__line" id="estimate-line">“Every build takes seven weeks.”</p>
+              <p class="estimate__desc" id="estimate-desc"></p>
+              <p class="estimate__use" id="estimate-use"></p>
+            </div>
+            <div class="estimate__chart" id="estimate-chart"></div>
+            <p class="estimate__note">Illustrative numbers. The next project is a custom CRM with a WhatsApp assistant and a document assistant — the kind of build we quote this way.</p>
+          </div>
+
+          <ul class="facts">
+            <li><b>Train / test</b><span>the only honest way to know whether a model is useful or merely impressive</span></li>
+            <li><b>Evals</b><span>a number you can argue with beats a demo that looks right once</span></li>
+            <li><b>Grounding</b><span>retrieval gives a model somewhere to check itself, and a citation to show</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         03 · CAPABILITIES
+    =================================================================== -->
+    <section class="chapter chapter--capabilities" id="capabilities" data-room="2" aria-labelledby="capabilities-title">
+      <div class="scrim scrim--top" aria-hidden="true"></div>
+      <div class="scrim scrim--bottom" aria-hidden="true"></div>
+      <div class="chapter__inner chapter__inner--capabilities">
+        <div class="chapter__copy chapter__copy--top">
+          <p class="kicker">Six ways we put intelligence to work</p>
+          <h2 class="display display--capabilities" id="capabilities-title">Machine intelligence.<br><em>Human intent.</em></h2>
+          <p class="lede lede--short">The work usually starts with a decision and ends with software. Select a capability for what it actually involves.</p>
+        </div>
+
+        <div class="capabilities-dock">
+          <div class="chips" id="capability-chips" aria-label="Six capabilities"></div>
+          <p class="capabilities-hint">Or select a facet of the crystal in the space around you.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         04 · USE CASES
+    =================================================================== -->
+    <section class="chapter chapter--sectors" id="sectors" data-room="3" aria-labelledby="sectors-title">
+      <div class="scrim scrim--left" aria-hidden="true"></div>
+      <div class="chapter__inner">
+        <div class="chapter__copy">
+          <p class="kicker">Where it earns its keep</p>
+          <h2 class="display" id="sectors-title">AI that changes<br><em>a working day.</em></h2>
+          <p class="statement">We are not interested in AI as a spectacle. The value shows up in support queues, document piles, sales follow-ups and the hundred small decisions a team makes every week. If it does not change one of those, we will say so.</p>
+
+          <div class="stat-row">
+            <div><b>Answer from source</b><span>every answer cites the document it came from</span></div>
+            <div><b>Human in the loop</b><span>escalation is designed, not an afterthought</span></div>
+            <div><b>Measured</b><span>a baseline before, an evaluation after</span></div>
+          </div>
+
+          <ul class="sector-list" id="sector-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         05 · STACK
+    =================================================================== -->
+    <section class="chapter chapter--proof" id="stack" data-room="4" aria-labelledby="stack-title">
+      <div class="scrim scrim--left" aria-hidden="true"></div>
+      <div class="chapter__inner">
+        <div class="chapter__copy">
+          <p class="kicker">Tools are not the strategy</p>
+          <h2 class="display" id="stack-title">The stack is<br>the <em>small print.</em></h2>
+          <p class="statement">A model is a dependency. We choose open or commercial per job, keep the surface small, and write the glue so it can be replaced. Select an element to read what it is used for and what it is not.</p>
+
+          <ul class="stack-grid" id="stack-grid"></ul>
+
+          <div class="disclosure">
+            <p class="disclosure__title">What we do not promise</p>
+            <p id="disclosure-text"></p>
+            <a class="link-arrow" href="#contact">Ask the awkward questions <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         06 · PROCESS
+    =================================================================== -->
+    <section class="chapter chapter--process" id="process" data-room="5" aria-labelledby="process-title">
+      <div class="scrim scrim--left" aria-hidden="true"></div>
+      <div class="chapter__inner">
+        <div class="chapter__copy">
+          <p class="kicker">How an engagement runs</p>
+          <h2 class="display" id="process-title">Discover.<br>Prove. <em>Ship.</em></h2>
+          <p class="lede lede--short">Six steps from a vague ambition to a system in front of real users. Each step ends in something you can see, argue with and keep.</p>
+
+          <ol class="steps" id="process-steps"></ol>
+
+          <ul class="engagement" aria-label="How we engage">
+            <li><b>Custom scope</b><span>built to your requirement, not a template or a plugin</span></li>
+            <li><b>One fixed quote</b><span>a price for the build, agreed before we start</span></li>
+            <li><b>Your systems</b><span>deployed on your servers, cloud and accounts — not ours</span></li>
+            <li><b>No subscription</b><span>no monthly fee, no per-seat pricing. You own what we build.</span></li>
+          </ul>
+
+          <p class="process-foot">Prototype in weeks <i>·</i> Evaluated before launch <i>·</i> Source and docs handed over</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         07 · CONTACT
+    =================================================================== -->
+    <section class="chapter chapter--contact" id="contact" data-room="6" aria-labelledby="contact-title">
+      <div class="scrim scrim--left" aria-hidden="true"></div>
+      <div class="chapter__inner chapter__inner--contact">
+        <div class="chapter__copy">
+          <p class="kicker">Start with the problem</p>
+          <h2 class="display display--contact" id="contact-title">Tell us what<br>should <em>think.</em></h2>
+          <p class="lede lede--short">A support queue, a four-hundred-page manual, a workflow that eats a day a week. Describe it and we will tell you honestly whether AI helps — and what it would take. One custom build, quoted once, deployed on your systems. No subscription.</p>
+
+          <div class="direct">
+            <a href="mailto:bhagyashree@eneruopc.in">bhagyashree@eneruopc.in</a>
+            <a href="https://www.eneruopc.in">www.eneruopc.in</a>
+            <p>Eneru OPC · India<br>Replies within one working day</p>
+            <p class="direct-deal">Custom build <i>·</i> fixed quote <i>·</i> deployed on your systems <i>·</i> no subscription</p>
+            <p class="direct-login"><a href="/login">Owner or client? <span>Login to the CRM</span> <span aria-hidden="true">→</span></a></p>
+          </div>
+        </div>
+
+        <form class="enquiry" id="enquiry" novalidate>
+          <p class="form-kicker">Enquiry <i>·</i> no obligation</p>
+          <div class="field-row">
+            <label class="field"><span>Name</span><input type="text" id="f-name" name="name" autocomplete="name" required></label>
+            <label class="field"><span>Company</span><input type="text" id="f-company" name="company" autocomplete="organization"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>Email</span><input type="email" id="f-email" name="email" autocomplete="email" required></label>
+            <label class="field"><span>Phone <i>(optional)</i></span><input type="tel" id="f-phone" name="phone" autocomplete="tel"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>What should it do?</span>
+              <select id="f-interest" name="interest">
+                <option value="">Select a capability</option>
+                <option>AI solutions &amp; strategy</option>
+                <option>AI inside our software</option>
+                <option>Model fine-tuning</option>
+                <option>RAG / knowledge assistant</option>
+                <option>Chatbot / WhatsApp assistant</option>
+                <option>Website or product build</option>
+                <option>Not sure yet</option>
+              </select>
+            </label>
+            <label class="field"><span>Where does the data live?</span>
+              <select id="f-data" name="data">
+                <option value="">Select one</option>
+                <option>Documents, PDFs, manuals</option>
+                <option>Internal database</option>
+                <option>Website or app content</option>
+                <option>Email and chat history</option>
+                <option>Not collected yet</option>
+              </select>
+            </label>
+          </div>
+          <label class="field"><span>Describe the problem</span><textarea id="f-message" name="message" rows="3" required placeholder="Who does this work today? How long does it take, and what goes wrong when it does?"></textarea></label>
+          <div class="form-actions">
+            <button class="btn btn--violet btn--wide" type="submit">Send the enquiry <span aria-hidden="true">→</span></button>
+            <a class="btn btn--ghost btn--wide" href="mailto:bhagyashree@eneruopc.in" id="mail-link">Open in email instead <span aria-hidden="true">→</span></a>
+          </div>
+          <p class="form-note" id="form-note" role="status" aria-live="polite">The button opens your email app with the enquiry already written. Nothing is stored on this site.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a class="brand brand--footer" href="#arrival" aria-label="Eneru — back to arrival">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <defs>
+                <linearGradient id="footer-g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/>
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="60" height="60" rx="15" stroke="url(#footer-g)" stroke-opacity=".55" stroke-width="1.6"/>
+              <g stroke="url(#footer-g)" stroke-width="2.4" stroke-linecap="round"><path d="M23 19h19M23 32h13M23 45h19"/></g>
+              <g fill="#e9eefc"><circle cx="23" cy="19" r="3.2"/><circle cx="42" cy="19" r="3.2"/><circle cx="23" cy="32" r="3.2"/><circle cx="36" cy="32" r="3.2"/><circle cx="23" cy="45" r="3.2"/><circle cx="42" cy="45" r="3.2"/></g>
+              <circle cx="52" cy="32" r="2" fill="#22d3ee"/>
+            </svg>
+          </span>
+          <span class="brand-text"><span class="brand-name">Eneru</span><span class="brand-sub">AI systems studio · India</span></span>
+        </a>
+        <p>AI solutions, fine-tuned models, grounded knowledge, and the software that makes them usable.</p>
+        <p class="footer-quote">“All models are false, some are useful.”<span>George E. P. Box</span></p>
+      </div>
+
+      <nav class="footer-col" aria-label="Capabilities">
+        <p class="footer-title">Capabilities</p>
+        <div id="footer-capabilities"></div>
+      </nav>
+
+      <nav class="footer-col" aria-label="Explore">
+        <p class="footer-title">Explore</p>
+        <a href="#model">The honest part</a>
+        <a href="#sectors">Use cases</a>
+        <a href="#stack">The stack</a>
+        <a href="#process">How it runs</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <div class="footer-col footer-col--contact">
+        <p class="footer-title">Direct</p>
+        <a href="mailto:bhagyashree@eneruopc.in">bhagyashree@eneruopc.in</a>
+        <a href="https://www.eneruopc.in">www.eneruopc.in</a>
+        <p>Eneru OPC<br>India</p>
+        <p class="footer-social"><a href="/login">CRM login ↗</a></p>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>© <span id="year">2026</span> Eneru OPC. All rights reserved.</p>
+      <div><a href="#arrival">Back to arrival ↑</a></div>
+    </div>
+    <p class="footer-notes">No client names, numbers or certifications are claimed on this page. Every engagement starts with a scoped discovery, and anything published with a client's permission is marked as such. Model names and frameworks are the trademarks of their owners. The quote is George E. P. Box's, usually remembered in its shorter form: all models are wrong, but some are useful.</p>
+  </footer>
+
+  <noscript>
+    <div class="noscript-note">
+      <p><strong>JavaScript is off.</strong> The interactive tour needs it, but everything we do is written below — and you can email <a href="mailto:bhagyashree@eneruopc.in">bhagyashree@eneruopc.in</a> directly.</p>
+      <p>AI solutions &amp; strategy · AI inside software · Model fine-tuning · RAG &amp; knowledge systems · Chatbots &amp; assistants · Websites &amp; product engineering</p>
+    </div>
+  </noscript>
+
+  <!-- Capability specification dialog -->
+  <dialog class="spec-modal" id="capability-modal" aria-labelledby="cap-name">
+    <button class="spec-modal__close" id="cap-close" type="button" aria-label="Close specification">✕</button>
+    <div class="spec-modal__media" id="cap-media" aria-hidden="true">
+      <span class="spec-modal__index" id="cap-index">01</span>
+      <span class="spec-modal__monogram">EN / SPEC</span>
+      <span class="spec-modal__family" id="cap-family">Advisory</span>
+      <p class="spec-modal__plate-name" id="cap-plate-name">AI Solutions</p>
+      <p class="spec-modal__plate-spec" id="cap-plate-spec"></p>
+    </div>
+    <div class="spec-modal__body">
+      <p class="kicker" id="cap-kicker">Capability specification</p>
+      <h2 id="cap-name">AI Solutions &amp; Strategy</h2>
+      <p class="spec-modal__claim" id="cap-claim"></p>
+      <p class="spec-modal__desc" id="cap-desc"></p>
+      <dl class="spec-table" id="cap-specs"></dl>
+      <p class="spec-modal__apps" id="cap-apps"></p>
+      <p class="spec-modal__tags" id="cap-tags"></p>
+      <a class="btn btn--violet" href="#contact" id="cap-cta">Discuss this <span aria-hidden="true">→</span></a>
+    </div>
+  </dialog>
+
+  <!-- Stack detail dialog -->
+  <dialog class="cert-modal" id="stack-modal" aria-labelledby="st-code">
+    <button class="cert-modal__close" id="st-close" type="button" aria-label="Close detail">✕</button>
+    <p class="kicker" id="st-name">Training &amp; inference</p>
+    <h2 id="st-code">PyTorch</h2>
+    <p class="cert-modal__name" id="st-body"></p>
+    <p class="cert-modal__note" id="st-note"></p>
+    <p class="cert-modal__fine">A tool is chosen per project. Nothing here is a partnership, a certification or a claim of exclusivity.</p>
+    <a class="btn btn--ghost" href="#contact">Ask how we would build it <span aria-hidden="true">→</span></a>
+  </dialog>
+
+  <script src="/site/vendor/three.min.js" defer></script>
+  <script src="/site/js/data.js" defer></script>
+  <script src="/site/js/stage.js" defer></script>
+  <script src="/site/js/main.js" defer></script>
+</body>
+</html>

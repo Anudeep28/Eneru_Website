@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d1733">
+  <meta name="robots" content="noindex">
+  <title>Sign in · Eneru CRM</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="auth-brand-panel">
+      <div class="auth-brand-top">
+        <span class="brand-mark brand-mark-lg" id="brand-mark">E</span>
+        <span class="auth-brand-name" id="brand-name">Eneru</span>
+      </div>
+      <div class="auth-brand-copy">
+        <p class="eyebrow">Client &amp; work CRM</p>
+        <h1>Every client, every deadline,<br><em>one calm workspace.</em></h1>
+        <p class="auth-lead">
+          Quotations, WhatsApp follow-ups, outsourced deliveries and software subscriptions —
+          tracked in one place, built for a working AI studio.
+        </p>
+        <ul class="auth-points">
+          <li><span class="auth-point-icon"></span>Auto-generated quotations sent on WhatsApp &amp; email</li>
+          <li><span class="auth-point-icon"></span>Priority dashboard for due and overdue work</li>
+          <li><span class="auth-point-icon"></span>Usage &amp; subscription cost breakdown per service</li>
+        </ul>
+      </div>
+      <p class="auth-foot" id="auth-foot">AI solutions &amp; software studio · India</p>
+    </section>
+
+    <section class="auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-card-head">
+          <span class="auth-mobile-brand" id="auth-mobile-brand">Eneru CRM</span>
+          <h2 id="auth-title">Welcome back</h2>
+          <p id="auth-subtitle">Sign in to manage your clients and work.</p>
+        </div>
+
+        <div class="auth-alert" id="auth-alert" hidden role="alert"></div>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <div class="field" id="name-field" hidden>
+            <label for="auth-name">Your name</label>
+            <input class="input" id="auth-name" name="name" type="text" autocomplete="name" placeholder="Your name">
+            <p class="field-error" data-error-for="name"></p>
+          </div>
+          <div class="field">
+            <label for="auth-email">Email address</label>
+            <input class="input" id="auth-email" name="email" type="email" autocomplete="username" placeholder="anudeep@eneruopc.in" required>
+            <p class="field-error" data-error-for="email"></p>
+          </div>
+          <div class="field">
+            <label for="auth-password">Password</label>
+            <div class="input-wrap">
+              <input class="input" id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button class="reveal-btn" id="reveal-password" type="button" aria-label="Show password">Show</button>
+            </div>
+            <p class="field-error" data-error-for="password"></p>
+          </div>
+          <div class="field" id="confirm-field" hidden>
+            <label for="auth-confirm">Confirm password</label>
+            <input class="input" id="auth-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repeat the password">
+            <p class="field-error" data-error-for="confirm"></p>
+            <p class="hint" id="password-hint" hidden>At least 8 characters, with a letter and a number.</p>
+          </div>
+
+          <button class="btn btn-primary btn-block btn-lg" id="auth-submit" type="submit">
+            <span>Sign in</span>
+          </button>
+        </form>
+
+        <p class="auth-switch" id="auth-switch" hidden></p>
+        <p class="auth-note">
+          Protected workspace. Sessions expire automatically after 7 days.
+        </p>
+        <p class="auth-site-link"><a href="/">← Back to eneruopc.in</a></p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

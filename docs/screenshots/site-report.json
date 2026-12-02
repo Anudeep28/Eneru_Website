@@ -1,0 +1,236 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "screens": [
+    "site-01-arrival.png",
+    "site-02-model.png",
+    "site-03-capabilities.png",
+    "site-04-sectors.png",
+    "site-05-stack.png",
+    "site-06-process.png",
+    "site-07-contact.png",
+    "site-model-average.png",
+    "site-model-line-item.png",
+    "site-model-memorised.png",
+    "site-login.png",
+    "site-tablet-arrival.png",
+    "site-tablet-model.png",
+    "site-tablet-capabilities.png",
+    "site-tablet-contact.png",
+    "site-mobile-arrival.png",
+    "site-mobile-menu.png",
+    "site-mobile-model.png",
+    "site-mobile-capabilities.png",
+    "site-mobile-contact.png"
+  ],
+  "checks": [
+    [
+      "stage API present",
+      true
+    ],
+    [
+      "WebGL context created",
+      true
+    ],
+    [
+      "no-webgl fallback not triggered",
+      true
+    ],
+    [
+      "seven chapters",
+      true
+    ],
+    [
+      "six capability chips",
+      true
+    ],
+    [
+      "eight stack items",
+      true
+    ],
+    [
+      "six sector rows",
+      true
+    ],
+    [
+      "six process steps",
+      true
+    ],
+    [
+      "Montserrat loaded",
+      true
+    ],
+    [
+      "Cormorant loaded",
+      true
+    ],
+    [
+      "no horizontal overflow (desktop)",
+      true
+    ],
+    [
+      "login points to /login",
+      true
+    ],
+    [
+      "login sits in the top-right corner",
+      true
+    ],
+    [
+      "chapter 1 heading visible",
+      true
+    ],
+    [
+      "chapter 2 heading visible",
+      true
+    ],
+    [
+      "chapter 3 heading visible",
+      true
+    ],
+    [
+      "chapter 4 heading visible",
+      true
+    ],
+    [
+      "chapter 5 heading visible",
+      true
+    ],
+    [
+      "chapter 6 heading visible",
+      true
+    ],
+    [
+      "chapter 7 heading visible",
+      true
+    ],
+    [
+      "capability dialog opens",
+      true
+    ],
+    [
+      "three estimates to choose from",
+      true
+    ],
+    [
+      "the worked-example chart renders twelve past builds",
+      true,
+      "12 bars"
+    ],
+    [
+      "the selected model is drawn on the chart",
+      true
+    ],
+    [
+      "estimate \"average\" updates the verdict",
+      true,
+      "The average"
+    ],
+    [
+      "estimate \"line-item\" updates the verdict",
+      true,
+      "The line-item estimate"
+    ],
+    [
+      "estimate \"memorised\" updates the verdict",
+      true,
+      "The memorised history"
+    ],
+    [
+      "the 3D survives the Process room and scrolling back up",
+      true
+    ],
+    [
+      "scrolling back up returns to the first chapter",
+      true,
+      "room 0"
+    ],
+    [
+      "no duplicate element ids",
+      true,
+      ""
+    ],
+    [
+      "the tour advances chapters by itself",
+      true,
+      "0 → 1"
+    ],
+    [
+      "login button opens the CRM login",
+      true
+    ],
+    [
+      "tablet: no horizontal overflow",
+      true
+    ],
+    [
+      "tablet: login remains in the top-right",
+      true
+    ],
+    [
+      "mobile: no horizontal overflow",
+      true
+    ],
+    [
+      "mobile: login remains in the top-right",
+      true
+    ],
+    [
+      "mobile menu opens",
+      true
+    ],
+    [
+      "no console/page errors",
+      true
+    ]
+  ],
+  "errors": [],
+  "facts": {
+    "noWebgl": false,
+    "stageApi": true,
+    "stageApiMethods": [
+      "focusCapability",
+      "focusSector",
+      "focusStack",
+      "jumpToRoom",
+      "setFit",
+      "setModel",
+      "setRoom"
+    ],
+    "canvasWidth": 1440,
+    "canvasHeight": 900,
+    "webgl": true,
+    "sections": 7,
+    "capabilityChips": 6,
+    "stackItems": 8,
+    "sectors": 6,
+    "steps": 6,
+    "stairTitle": "Intelligence,engineered.",
+    "fontsReady": "loaded",
+    "montserrat": true,
+    "cormorant": true,
+    "bodyBackground": "rgb(4, 6, 15)",
+    "overflowX": 0,
+    "loginHref": "/login",
+    "loginBox": {
+      "x": 1283,
+      "y": 16,
+      "right": 1374,
+      "width": 91,
+      "top": 16
+    }
+  },
+  "tabletFacts": {
+    "overflowX": 0,
+    "loginVisible": true,
+    "menuToggleVisible": true,
+    "heroFontSize": "61.716px",
+    "chapters": 7
+  },
+  "mobileFacts": {
+    "overflowX": 0,
+    "loginVisible": true,
+    "menuToggleVisible": true,
+    "heroFontSize": "33.54px",
+    "chapters": 7
+  }
+}

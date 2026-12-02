@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Eneru">
+  <defs>
+    <linearGradient id="eneru-g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="0.55" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#04060f"/>
+  <g stroke="url(#eneru-g)" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".9">
+    <path d="M23 19h19M23 32h13M23 45h19"/>
+    <path d="M17 32h-5M48 19h5M45 32h8M48 45h5" opacity=".5"/>
+  </g>
+  <g fill="#e9eefc">
+    <circle cx="23" cy="19" r="3.4"/><circle cx="42" cy="19" r="3.4"/>
+    <circle cx="23" cy="32" r="3.4"/><circle cx="36" cy="32" r="3.4"/>
+    <circle cx="23" cy="45" r="3.4"/><circle cx="42" cy="45" r="3.4"/>
+  </g>
+  <g fill="#22d3ee">
+    <circle cx="12" cy="32" r="2.1"/><circle cx="52" cy="32" r="2.1"/>
+    <circle cx="53" cy="19" r="1.7"/><circle cx="53" cy="45" r="1.7"/>
+  </g>
+</svg>

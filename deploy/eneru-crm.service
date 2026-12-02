@@ -1,0 +1,23 @@
+[Unit]
+Description=Eneru website + CRM (eneruopc.in)
+Documentation=file:///var/www/eneru-crm/README.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=eneru
+Group=eneru
+WorkingDirectory=/var/www/eneru-crm
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=3
+# hardening — the app only needs to read its own directory and talk to Postgres
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

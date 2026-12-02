@@ -1,0 +1,116 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "screens": [
+    "desktop-login.png",
+    "desktop-dashboard.png",
+    "desktop-clients.png",
+    "desktop-new-client.png",
+    "desktop-usage.png",
+    "desktop-notifications.png",
+    "desktop-history.png",
+    "desktop-settings.png",
+    "desktop-client-detail.png",
+    "desktop-quotation.png",
+    "tablet-dashboard.png",
+    "tablet-clients.png",
+    "tablet-new-client.png",
+    "tablet-usage.png",
+    "tablet-notifications.png",
+    "tablet-history.png",
+    "tablet-settings.png",
+    "tablet-client-detail.png",
+    "tablet-quotation.png",
+    "mobile-dashboard.png",
+    "mobile-clients.png",
+    "mobile-new-client.png",
+    "mobile-usage.png",
+    "mobile-notifications.png",
+    "mobile-history.png",
+    "mobile-settings.png",
+    "mobile-client-detail.png",
+    "mobile-quotation.png"
+  ],
+  "checks": [
+    {
+      "name": "login screen is branded Eneru",
+      "ok": true,
+      "detail": "Sign in · Eneru CRM"
+    },
+    {
+      "name": "no old brand on the login screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "login brand mark is E",
+      "ok": true,
+      "detail": "E"
+    },
+    {
+      "name": "login screen links back to the website",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin sign-in reaches the CRM dashboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "signed-in visitor still gets the website at /",
+      "ok": true,
+      "detail": "Eneru — Intelligence, engineered. AI systems, RAG, fine-tuning and software."
+    },
+    {
+      "name": "no leftover Vrushali branding in any CRM screen",
+      "ok": true,
+      "detail": "0 screens"
+    },
+    {
+      "name": "no horizontal overflow on any CRM screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "every CRM screen rendered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "business profile email is bhagyashree@eneruopc.in",
+      "ok": true,
+      "detail": "bhagyashree@eneruopc.in"
+    },
+    {
+      "name": "quotation page renders for the client",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quotation page uses the EN- quote prefix",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quotation page shows the new contact email",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quotation page has no old branding",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "logout returns to the sign-in screen",
+      "ok": true,
+      "detail": "http://127.0.0.1:3100/login"
+    },
+    {
+      "name": "no console or page errors",
+      "ok": true,
+      "detail": "0"
+    }
+  ],
+  "errors": []
+}
