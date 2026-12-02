@@ -396,7 +396,7 @@ export default {
 
     page.addEventListener('input', (event) => {
       const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!(target instanceof Element)) return;
       markDirty();
       const card = target.closest('[data-service-card]');
       if (!card) return;
@@ -426,7 +426,7 @@ export default {
 
     page.addEventListener('change', (event) => {
       const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!(target instanceof Element)) return;
       markDirty();
       const card = target.closest('[data-service-card]');
       if (!card) return;
@@ -453,7 +453,7 @@ export default {
 
     page.addEventListener('click', (event) => {
       const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!(target instanceof Element)) return;
       const card = target.closest('[data-service-card]');
       if (!card) return;
       const service = services.find((item) => item.uid === card.dataset.serviceUid);
