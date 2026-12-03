@@ -796,6 +796,118 @@
 .work-actions { display: flex; align-items: center; gap: 4px; justify-self: end; }
 .work-notes { margin-top: 9px; color: var(--muted); font-size: 11.5px; line-height: 1.5; padding: 0 2px; }
 
+/* ---------- Rendered Markdown (service notes, etc.) ---------- */
+.markdown-body { white-space: normal; }
+.markdown-body > *:first-child { margin-top: 0; }
+.markdown-body > *:last-child { margin-bottom: 0; }
+.markdown-body p { margin: 0 0 7px; }
+.markdown-body ul,
+.markdown-body ol { margin: 0 0 8px; padding-left: 18px; }
+.markdown-body li { margin: 2px 0; }
+.markdown-body ul { list-style: disc; }
+.markdown-body ol { list-style: decimal; }
+.markdown-body li::marker { color: var(--muted-2); }
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin: 10px 0 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.markdown-body h1 { font-size: 13.5px; }
+.markdown-body h2 { font-size: 12.5px; }
+.markdown-body strong { color: var(--ink-2); font-weight: 650; }
+.markdown-body em { font-style: italic; }
+.markdown-body del { opacity: 0.65; }
+.markdown-body a { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 2px; }
+.markdown-body code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.markdown-body pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+.markdown-body pre code { padding: 0; border: 0; background: none; font-size: 10.5px; white-space: pre; }
+.markdown-body blockquote {
+  margin: 0 0 8px;
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+}
+.markdown-body hr { margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
+
+/* ---------- Service tasks (checklist inside a work item) ---------- */
+.tasks-block { margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.tasks-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.tasks-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.tasks-title .icon { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.tasks-empty { margin: 0; color: var(--muted-2); font-size: 11.5px; padding: 2px; }
+.tasks-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+  border-radius: 6px;
+}
+.task-item:hover { background: var(--surface-2); }
+.task-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong, var(--line));
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.task-check .icon { width: 11px; height: 11px; }
+.task-check:hover { border-color: var(--accent); }
+.task-item.is-done .task-check { background: var(--green); border-color: var(--green); }
+.task-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 7px; }
+.task-title { font-size: 12px; color: var(--ink-2); line-height: 1.4; word-break: break-word; }
+.task-item.is-done .task-title { color: var(--muted-2); text-decoration: line-through; }
+.task-due { color: var(--muted-2); font-size: 10.5px; white-space: nowrap; }
+.task-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
+.task-item:hover .task-actions,
+.task-item:focus-within .task-actions { opacity: 1; }
+.task-progress { margin-bottom: 7px; }
+.task-progress-bar { height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.task-progress-bar span { display: block; height: 100%; border-radius: 99px; background: var(--green); transition: width 200ms ease; }
+.task-progress small { display: block; margin-top: 3px; color: var(--muted-2); font-size: 10.5px; }
+
+@media (max-width: 640px) {
+  .task-actions { opacity: 1; }
+}
+
 .software-block { margin-top: 10px; border-top: 1px dashed var(--line-strong); padding-top: 9px; }
 .software-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .software-title { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }

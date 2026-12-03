@@ -19,7 +19,8 @@ import {
   toDatetimeLocal,
   pluralize,
   safeExternalUrl,
-  initials
+  initials,
+  markdown
 } from '../ui.js';
 import { showNotificationPreview } from './notification-preview.js';
 
@@ -89,11 +90,23 @@ function cycleLabel(value) {
   return BILLING_CYCLES.find((item) => item.value === value)?.label || value;
 }
 
+function taskProgress(tasks) {
+  const done = tasks.filter((task) => task.done).length;
+  const percent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  return html`
+    <div class="task-progress" role="progressbar" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${tasks.length}">
+      <div class="task-progress-bar"><span style="width:${percent}%"></span></div>
+      <small>${done} of ${tasks.length} done</small>
+    </div>
+  `;
+}
+
 function workCard(service) {
   const due = dueMeta(service.due_date);
   const isDone = service.status === 'completed';
   const isCancelled = service.status === 'cancelled';
   const software = service.software || [];
+  const tasks = service.tasks || [];
 
   return html`
     <article class="work-card status-${service.status}">
@@ -140,7 +153,7 @@ function workCard(service) {
         </div>
       </div>
 
-      ${service.notes ? html`<p class="work-notes">${service.notes}</p>` : ''}
+      ${service.notes ? html`<div class="work-notes markdown-body">${markdown(service.notes)}</div>` : ''}
 
       <div class="software-block">
         <div class="software-head">
@@ -169,6 +182,48 @@ function workCard(service) {
               )}
             </div>`
           : html`<p class="software-empty">No software or subscriptions added.</p>`}
+      </div>
+
+      <div class="tasks-block">
+        <div class="tasks-head">
+          <span class="tasks-title">${icon('check-circle')} Tasks
+            ${tasks.length
+              ? html`<span class="chip tiny-chip">${tasks.filter((t) => t.done).length}/${tasks.length}</span>`
+              : ''}
+          </span>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="add-task" data-id="${service.id}">
+            ${icon('plus')} Add
+          </button>
+        </div>
+        ${tasks.length
+          ? html`${tasks.some((t) => t.done) && tasks.some((t) => !t.done) ? taskProgress(tasks) : ''}
+            <ul class="tasks-list">
+              ${tasks.map(
+                (task) => html`
+                  <li class="task-item ${task.done ? 'is-done' : ''}">
+                    <button
+                      class="task-check"
+                      type="button"
+                      role="checkbox"
+                      aria-checked="${task.done ? 'true' : 'false'}"
+                      data-action="toggle-task"
+                      data-id="${task.id}"
+                      data-done="${task.done ? 'true' : 'false'}"
+                      title="${task.done ? 'Mark as not done' : 'Mark as done'}"
+                    >${task.done ? icon('check') : ''}</button>
+                    <div class="task-main">
+                      <span class="task-title">${task.title}</span>
+                      ${task.due_date ? html`<small class="task-due">${date(task.due_date)}</small>` : ''}
+                    </div>
+                    <div class="task-actions">
+                      <button class="icon-btn sm" type="button" data-action="edit-task" data-id="${task.id}" title="Edit task">${icon('edit')}</button>
+                      <button class="icon-btn sm danger" type="button" data-action="delete-task" data-id="${task.id}" title="Remove task">${icon('trash')}</button>
+                    </div>
+                  </li>
+                `
+              )}
+            </ul>`
+          : html`<p class="tasks-empty">No tasks yet — add the small jobs this service needs.</p>`}
       </div>
     </article>
   `;
@@ -474,6 +529,13 @@ export default {
       }
       return {};
     };
+    const findTask = (id) => {
+      for (const service of data.services) {
+        const item = (service.tasks || []).find((task) => task.id === id);
+        if (item) return { task: item, service };
+      }
+      return {};
+    };
 
     async function reload() {
       data = await api(`/clients/${params.id}`);
@@ -688,6 +750,94 @@ export default {
           button.disabled = false;
         }
       });
+    }
+
+    function openTaskModal({ serviceId, task = null }) {
+      const modal = openModal({
+        title: task ? 'Edit task' : 'Add task',
+        subtitle: task ? task.title : 'A small, concrete job inside this work item',
+        body: html`
+          <form class="form-grid" id="task-form" novalidate>
+            <div class="field col-12">
+              <label for="tk-title">Task <span class="required-mark">*</span></label>
+              <input
+                class="input"
+                id="tk-title"
+                maxlength="200"
+                placeholder="e.g. Write meta titles, collect logo, submit sitemap"
+                value="${task?.title || ''}"
+                autocomplete="off"
+              >
+              <p class="field-hint">Keep it small enough to finish in one sitting.</p>
+              <div class="field-error" role="alert"></div>
+            </div>
+            <div class="field col-6">
+              <label for="tk-due">Due date</label>
+              <input class="input" id="tk-due" type="date" value="${task?.due_date || ''}">
+            </div>
+            ${task
+              ? html`<div class="field col-6">
+                  <label for="tk-done">Status</label>
+                  <select class="input" id="tk-done">
+                    <option value="false" ${!task.done ? 'selected' : ''}>Not done</option>
+                    <option value="true" ${task.done ? 'selected' : ''}>Done</option>
+                  </select>
+                </div>`
+              : ''}
+          </form>
+        `,
+        footer: html`
+          <button class="btn btn-outline" type="button" data-cancel>Cancel</button>
+          <button class="btn btn-primary" type="button" data-save>${task ? 'Save changes' : 'Add task'}</button>
+        `
+      });
+
+      modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
+
+      const button = modal.element.querySelector('[data-save]');
+
+      const submit = async () => {
+        const titleInput = modal.element.querySelector('#tk-title');
+        const title = titleInput.value.trim();
+        if (!title) {
+          const field = titleInput.closest('.field');
+          field.classList.add('has-error');
+          field.querySelector('.field-error').textContent = 'Please describe the task.';
+          titleInput.focus();
+          return;
+        }
+        const payload = {
+          title,
+          due_date: modal.element.querySelector('#tk-due').value || null
+        };
+        if (task) payload.done = modal.element.querySelector('#tk-done').value === 'true';
+
+        button.disabled = true;
+        try {
+          if (task) {
+            await api(`/tasks/${task.id}`, { method: 'PATCH', body: payload });
+            toast('Task updated.', 'success');
+          } else {
+            await api('/tasks', { method: 'POST', body: { ...payload, client_service_id: serviceId } });
+            toast('Task added.', 'success');
+          }
+          modal.close();
+          await reload();
+        } catch (error) {
+          toast(error.message, 'error');
+          button.disabled = false;
+        }
+      };
+
+      const button = modal.element.querySelector('[data-save]');
+      button?.addEventListener('click', submit);
+      modal.element.querySelector('#tk-title')?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          submit();
+        }
+      });
+      modal.element.querySelector('#tk-title')?.focus();
     }
 
     function openClientModal() {
@@ -1062,6 +1212,41 @@ export default {
             if (!confirmed) break;
             await api(`/software/${id}`, { method: 'DELETE' });
             toast('Software removed.', 'success');
+            await reload();
+            break;
+          }
+          case 'add-task': {
+            openTaskModal({ serviceId: id });
+            break;
+          }
+          case 'edit-task': {
+            const { task } = findTask(id);
+            if (task) openTaskModal({ serviceId: null, task });
+            break;
+          }
+          case 'toggle-task': {
+            const { task } = findTask(id);
+            if (!task) break;
+            const nextDone = !task.done;
+            // Optimistic: the tick must feel instant on a checklist. reload()
+            // reconciles from the server right after.
+            await api(`/tasks/${id}`, { method: 'PATCH', body: { done: nextDone } });
+            toast(nextDone ? 'Task done.' : 'Task reopened.', 'success');
+            await reload();
+            break;
+          }
+          case 'delete-task': {
+            const { task } = findTask(id);
+            if (!task) break;
+            const confirmed = await confirmDialog({
+              title: 'Remove task?',
+              message: `Remove "${task.title}" from this work item?`,
+              confirmText: 'Remove',
+              tone: 'danger'
+            });
+            if (!confirmed) break;
+            await api(`/tasks/${id}`, { method: 'DELETE' });
+            toast('Task removed.', 'success');
             await reload();
             break;
           }

@@ -56,6 +56,19 @@ export const softwareInputSchema = z.object({
   notes: optionalText(1000)
 });
 
+export const taskInputSchema = z.object({
+  client_service_id: z.string().uuid('Pick the work item this task belongs to.'),
+  title: text(200, 'Task title is required.').min(1, 'Task title is required.'),
+  done: z.boolean().default(false),
+  due_date: dateField
+});
+
+export const taskUpdateSchema = z.object({
+  title: text(200, 'Task title is required.').min(1, 'Task title is required.').optional(),
+  done: z.boolean().optional(),
+  due_date: dateField
+});
+
 export const serviceInputSchema = z.object({
   id: z.string().uuid().optional(),
   service_id: z.union([z.string().uuid(), z.null(), z.undefined()]).transform((v) => v ?? null),

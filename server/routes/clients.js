@@ -10,7 +10,9 @@ import {
   serviceInputSchema,
   serviceUpdateSchema,
   softwareInputSchema,
-  softwareUpdateSchema
+  softwareUpdateSchema,
+  taskInputSchema,
+  taskUpdateSchema
 } from '../lib/validation.js';
 import { requireAuth, uuidParam } from '../lib/middleware.js';
 import { logActivity, clientActivity } from '../lib/activity.js';
@@ -23,8 +25,9 @@ import { formatDateTime, formatDate, daysUntil } from '../lib/util.js';
 const clientsRouter = express.Router();
 const servicesRouter = express.Router();
 const softwareRouter = express.Router();
+const tasksRouter = express.Router();
 
-for (const router of [clientsRouter, servicesRouter, softwareRouter]) {
+for (const router of [clientsRouter, servicesRouter, softwareRouter, tasksRouter]) {
   router.use(requireAuth);
 }
 
@@ -68,6 +71,29 @@ async function loadServices(clientId) {
      ORDER BY cs.sort_order ASC, cs.created_at ASC`,
     [clientId]
   );
+  if (!rows.length) return rows;
+
+  // Attach tasks in ONE query rather than per-service (avoids an N+1 that would
+  // grow with every service on the client).
+  const { rows: tasks } = await query(
+    `SELECT id, client_service_id, title, done, to_char(due_date, 'YYYY-MM-DD') AS due_date,
+            sort_order, completed_at, created_at
+     FROM service_tasks
+     WHERE client_service_id = ANY($1::uuid[])
+     ORDER BY done ASC, sort_order ASC, created_at ASC`,
+    [rows.map((row) => row.id)]
+  );
+  const byService = new Map();
+  for (const task of tasks) {
+    if (!byService.has(task.client_service_id)) byService.set(task.client_service_id, []);
+    byService.get(task.client_service_id).push(task);
+  }
+  for (const row of rows) {
+    const list = byService.get(row.id) || [];
+    row.tasks = list;
+    row.task_count = list.length;
+    row.task_done_count = list.filter((task) => task.done).length;
+  }
   return rows;
 }
 
@@ -955,6 +981,131 @@ softwareRouter.delete(
 );
 
 /* ------------------------------------------------------------------ */
+/* Service tasks — the small jobs inside a work item                   */
+/* ------------------------------------------------------------------ */
+
+tasksRouter.post(
+  '/',
+  asyncRoute(async (req, res) => {
+    const data = parse(taskInputSchema, req.body);
+    const work = await queryOne(
+      `SELECT cs.id, cs.service_name, cs.client_id, c.name AS client_name
+       FROM client_services cs JOIN clients c ON c.id = cs.client_id WHERE cs.id = $1`,
+      [data.client_service_id]
+    );
+    if (!work) throw notFound('Pick the work item this task belongs to.');
+
+    const row = await queryOne(
+      `INSERT INTO service_tasks (client_service_id, title, done, due_date, sort_order, completed_at)
+       VALUES ($1, $2, $3, $4,
+               COALESCE((SELECT max(sort_order) + 10 FROM service_tasks WHERE client_service_id = $1), 10),
+               CASE WHEN $3 THEN now() ELSE NULL END)
+       RETURNING id`,
+      [work.id, data.title, data.done, data.due_date]
+    );
+    await logActivity({
+      actorId: req.user.id,
+      clientId: work.client_id,
+      entityType: 'service_task',
+      entityId: row.id,
+      action: 'task.added',
+      message: `Added task "${data.title}" to ${work.service_name} (${work.client_name}).`
+    });
+    res.status(201).json({ task: await loadTask(row.id), message: 'Task added.' });
+  })
+);
+
+tasksRouter.patch(
+  '/:id',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const data = parse(taskUpdateSchema, req.body);
+    const current = await queryOne(
+      `SELECT t.*, cs.client_id, cs.service_name, c.name AS client_name
+       FROM service_tasks t
+       JOIN client_services cs ON cs.id = t.client_service_id
+       JOIN clients c ON c.id = cs.client_id
+       WHERE t.id = $1`,
+      [req.params.id]
+    );
+    if (!current) throw notFound('That task could not be found.');
+
+    const sets = [];
+    const params = [];
+    const assign = (column, value) => {
+      params.push(value);
+      sets.push(`${column} = $${params.length}`);
+    };
+
+    if (data.title !== undefined) assign('title', data.title);
+    if (data.due_date !== undefined) assign('due_date', data.due_date);
+    if (data.done !== undefined) {
+      assign('done', data.done);
+      // Stamp completion time on the transition only, so re-saving a done task
+      // does not keep moving its completed_at.
+      if (data.done && !current.done) assign('completed_at', new Date().toISOString());
+      else if (!data.done) assign('completed_at', null);
+    }
+    if (sets.length === 0) throw badRequest('There is nothing to update.');
+
+    params.push(current.id);
+    await query(
+      `UPDATE service_tasks SET ${sets.join(', ')}, updated_at = now() WHERE id = $${params.length}`,
+      params
+    );
+
+    const toggled = data.done !== undefined && data.done !== current.done;
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.client_id,
+      entityType: 'service_task',
+      entityId: current.id,
+      action: toggled ? (data.done ? 'task.done' : 'task.reopened') : 'task.updated',
+      message: toggled
+        ? `Task "${current.title}" ${data.done ? 'completed' : 'reopened'} on ${current.service_name} (${current.client_name}).`
+        : `Updated task on ${current.service_name} (${current.client_name}).`
+    });
+
+    res.json({ task: await loadTask(current.id), message: 'Task updated.' });
+  })
+);
+
+tasksRouter.delete(
+  '/:id',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const current = await queryOne(
+      `SELECT t.id, t.title, cs.client_id, cs.service_name, c.name AS client_name
+       FROM service_tasks t
+       JOIN client_services cs ON cs.id = t.client_service_id
+       JOIN clients c ON c.id = cs.client_id
+       WHERE t.id = $1`,
+      [req.params.id]
+    );
+    if (!current) throw notFound('That task could not be found.');
+    await query('DELETE FROM service_tasks WHERE id = $1', [current.id]);
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.client_id,
+      entityType: 'service_task',
+      entityId: current.id,
+      action: 'task.deleted',
+      message: `Removed task "${current.title}" from ${current.service_name} (${current.client_name}).`
+    });
+    res.json({ deleted: true, message: 'Task removed.' });
+  })
+);
+
+async function loadTask(taskId) {
+  return queryOne(
+    `SELECT id, client_service_id, title, done, to_char(due_date, 'YYYY-MM-DD') AS due_date,
+            sort_order, completed_at, created_at
+     FROM service_tasks WHERE id = $1`,
+    [taskId]
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -999,5 +1150,5 @@ async function insertService(runner, clientId, service, sortOrder) {
   return serviceId;
 }
 
-export { servicesRouter, softwareRouter };
+export { servicesRouter, softwareRouter, tasksRouter };
 export default clientsRouter;
