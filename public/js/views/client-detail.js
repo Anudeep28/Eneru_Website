@@ -520,7 +520,6 @@ export default {
 
     paint();
 
-    const page = root.querySelector('.client-detail-page');
     const findService = (id) => data.services.find((service) => service.id === id);
     const findSoftware = (id) => {
       for (const service of data.services) {
@@ -1009,7 +1008,13 @@ export default {
       });
     }
 
-    page.addEventListener('click', async (event) => {
+    // Bind to `root` (the persistent view container that app.js reuses across
+    // routes), NOT to `.client-detail-page`. reload() → paint() replaces
+    // root.innerHTML, which destroys the old page node and every listener on
+    // it; a listener bound there stopped working after the first save, so the
+    // next "Add software" / "Add task" click opened nothing until a full page
+    // reload re-mounted the view.
+    const onPageClick = async (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const actionBtn = target.closest('[data-action]');
@@ -1256,6 +1261,17 @@ export default {
       } catch (error) {
         toast(error.message || 'That action could not be completed.', 'error');
       }
-    });
+    };
+
+    // Attach to `root`, NOT to `.client-detail-page`. reload() calls paint(),
+    // which replaces root.innerHTML and destroys the old page node together with
+    // every listener on it. Binding to the page node went dead after the first
+    // save, so the next "Add software" / "Add task" click opened nothing until a
+    // full page reload re-mounted the view. `root` is created by app.js and
+    // survives re-renders.
+    root.addEventListener('click', onPageClick);
+    // app.js keeps `root` across routes, so drop the listener when this view
+    // unmounts or every client visit would stack another one.
+    ctx.onCleanup(() => root.removeEventListener('click', onPageClick));
   }
 };
