@@ -81,6 +81,13 @@ export default {
     const services = [emptyService()];
     let dirty = false;
 
+    // Default the first follow-up nudge to 3 days from now.
+    const firstFollowUp = (() => {
+      const d = new Date(Date.now() + 3 * 86_400_000);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    })();
+
     ctx.setPageMeta({ title: 'New client', subtitle: 'Create the client, build the quotation and notify them.' });
 
     const serviceOptions = (service) => {
@@ -231,10 +238,37 @@ export default {
               <section class="card">
                 <div class="card-head bordered">
                   <div>
+                    <h3 class="card-title">What are you adding?</h3>
+                    <p class="card-subtitle">A confirmed client gets a quotation and welcome note. A lead is still in discussion.</p>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="stage-toggle" role="radiogroup" aria-label="Record type">
+                    <label class="stage-option is-selected" data-stage-option="lead">
+                      <input type="radio" name="record-status" value="lead" checked>
+                      <span class="stage-body">
+                        <strong>Lead / in discussion</strong>
+                        <small>Not confirmed yet. No messages sent — you get follow-up reminders.</small>
+                      </span>
+                    </label>
+                    <label class="stage-option" data-stage-option="active">
+                      <input type="radio" name="record-status" value="active">
+                      <span class="stage-body">
+                        <strong>Confirmed client</strong>
+                        <small>Ready to go. Build a quotation and send the welcome note.</small>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card">
+                <div class="card-head bordered">
+                  <div>
                     <h3 class="card-title">Client details</h3>
                     <p class="card-subtitle">Who are we working with, and when do you meet next?</p>
                   </div>
-                  <span class="badge badge-accent">${settings.quote?.prefix ? `Quote ${settings.quote.prefix} · auto` : 'Auto quote'}</span>
+                  <span class="badge badge-accent" data-quote-badge>${settings.quote?.prefix ? `Quote ${settings.quote.prefix} · auto` : 'Auto quote'}</span>
                 </div>
                 <div class="card-body">
                   <div class="form-grid">
@@ -262,6 +296,15 @@ export default {
                       <input class="input" id="client-meeting" name="next_meeting_at" type="datetime-local" value="">
                       <p class="hint">Appears on your dashboard to keep follow-ups on track.</p>
                     </div>
+                    <div class="field col-6" data-lead-only>
+                      <label for="client-followup">First follow-up reminder</label>
+                      <input class="input" id="client-followup" name="next_follow_up_at" type="datetime-local" value="${firstFollowUp}">
+                      <p class="hint">Leave as-is — you will be nudged every 3 days after this.</p>
+                    </div>
+                    <div class="field col-6" data-lead-only>
+                      <label for="client-source">Where did this lead come from?</label>
+                      <input class="input" id="client-source" name="lead_source" placeholder="e.g. referral, WhatsApp, Instagram" value="">
+                    </div>
                     <div class="field col-6">
                       <label for="client-address">Address</label>
                       <input class="input" id="client-address" name="address" placeholder="City, state (optional)" value="">
@@ -274,7 +317,7 @@ export default {
                 </div>
               </section>
 
-              <section class="card services-card">
+              <section class="card services-card" data-client-only>
                 <div class="card-head bordered">
                   <div>
                     <h3 class="card-title">Work & quotation</h3>
@@ -298,7 +341,7 @@ export default {
               </section>
             </div>
 
-            <aside class="client-form-side">
+            <aside class="client-form-side" data-client-only>
               <section class="card quote-summary">
                 <div class="quote-summary-head">
                   <span class="eyebrow">Live quotation</span>
@@ -348,6 +391,48 @@ export default {
     const form = root.querySelector('#client-form');
     const servicesList = root.querySelector('#services-list');
     const servicesError = root.querySelector('#services-error');
+
+    /* -------------------------------------------------------------- */
+    /* Lead vs confirmed client                                        */
+    /* -------------------------------------------------------------- */
+    let recordStatus = 'lead';
+
+    function applyStage(status) {
+      recordStatus = status;
+      page.querySelectorAll('[data-stage-option]').forEach((node) => {
+        const selected = node.dataset.stageOption === status;
+        node.classList.toggle('is-selected', selected);
+        const radio = node.querySelector('input[type="radio"]');
+        if (radio) radio.checked = selected;
+      });
+      page.querySelectorAll('[data-client-only]').forEach((node) => {
+        node.hidden = status !== 'active';
+      });
+      page.querySelectorAll('[data-lead-only]').forEach((node) => {
+        node.hidden = status !== 'lead';
+      });
+      const submit = page.querySelector('#save-client');
+      if (submit) {
+        submit.innerHTML = html`${icon(status === 'lead' ? 'users' : 'send')} ${status === 'lead' ? 'Save lead' : 'Create client & send quote'}`.toString();
+      }
+      const mobileSubmit = page.querySelector('.mobile-submit');
+      if (mobileSubmit) mobileSubmit.textContent = status === 'lead' ? 'Save lead' : 'Create client';
+      const badge = page.querySelector('[data-quote-badge]');
+      if (badge) badge.hidden = status !== 'active';
+    }
+
+    page.addEventListener('change', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.name === 'record-status') applyStage(target.value);
+    });
+    page.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const option = target.closest('[data-stage-option]');
+      if (option) applyStage(option.dataset.stageOption);
+    });
+    applyStage('lead');
 
     const markDirty = () => {
       dirty = true;
@@ -553,6 +638,7 @@ export default {
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) setError(emailInput, 'Please enter a valid email address.');
 
       for (const service of services) {
+        if (recordStatus !== 'active') break;
         const card = servicesList.querySelector(`[data-service-uid="${service.uid}"]`);
         if (!service.service_name.trim()) {
           const target = service.custom
@@ -579,6 +665,7 @@ export default {
       }
 
       const meetingValue = form.querySelector('#client-meeting').value;
+      const followUpInput = form.querySelector('#client-followup');
       const payload = {
         name,
         business_name: form.querySelector('#client-business').value.trim(),
@@ -587,14 +674,19 @@ export default {
         address: form.querySelector('#client-address').value.trim() || null,
         notes: form.querySelector('#client-notes').value.trim() || null,
         next_meeting_at: meetingValue ? new Date(meetingValue).toISOString() : null,
-        services: collectServices(),
-        send_welcome: form.querySelector('#send-welcome').checked
+        status: recordStatus,
+        services: recordStatus === 'active' ? collectServices() : [],
+        send_welcome: recordStatus === 'active' ? form.querySelector('#send-welcome').checked : false
       };
+      if (recordStatus === 'lead') {
+        payload.lead_source = form.querySelector('#client-source')?.value.trim() || null;
+        payload.next_follow_up_at = followUpInput?.value ? new Date(followUpInput.value).toISOString() : null;
+      }
 
       const submit = form.querySelector('#save-client');
       form.dataset.submitting = '1';
       submit.disabled = true;
-      submit.innerHTML = html`<span class="spinner"></span> Creating client…`.toString();
+      submit.innerHTML = html`<span class="spinner"></span> ${recordStatus === 'lead' ? 'Saving lead…' : 'Creating client…'}`.toString();
       try {
         const result = await api('/clients', { method: 'POST', body: payload });
         dirty = false;
@@ -616,7 +708,7 @@ export default {
       } finally {
         form.dataset.submitting = '0';
         submit.disabled = false;
-        submit.innerHTML = html`${icon('send')} Create client &amp; send quote`.toString();
+        submit.innerHTML = html`${icon(recordStatus === 'lead' ? 'users' : 'send')} ${recordStatus === 'lead' ? 'Save lead' : 'Create client & send quote'}`.toString();
       }
     });
 

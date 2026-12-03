@@ -72,17 +72,39 @@ export const serviceInputSchema = z.object({
   software: z.array(softwareInputSchema).max(30).default([])
 });
 
-export const clientCreateSchema = z.object({
-  name: text(120, 'Client name is required.').min(2, 'Please enter the client name.'),
-  business_name: optionalText(160),
-  mobile: phoneField,
-  email: emailField,
-  address: optionalText(500),
-  notes: optionalText(2000),
-  next_meeting_at: meetingField,
-  services: z.array(serviceInputSchema).min(1, 'Add at least one service to quote.').max(40),
-  send_welcome: z.boolean().default(true)
-});
+export const clientCreateSchema = z
+  .object({
+    name: text(120, 'Client name is required.').min(2, 'Please enter the client name.'),
+    business_name: optionalText(160),
+    mobile: phoneField,
+    email: emailField,
+    address: optionalText(500),
+    notes: optionalText(2000),
+    next_meeting_at: meetingField,
+    status: z.enum(['lead', 'active']).default('active'),
+    lead_source: optionalText(120),
+    next_follow_up_at: meetingField,
+    services: z.array(serviceInputSchema).max(40).default([]),
+    send_welcome: z.boolean().default(true)
+  })
+  .superRefine((value, ctx) => {
+    // A confirmed client needs at least one priced service to quote. A lead in
+    // discussion may be saved with no scope yet.
+    if (value.status === 'active' && value.services.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['services'],
+        message: 'Add at least one service to quote.'
+      });
+    }
+    if (value.status === 'lead' && value.services.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['services'],
+        message: 'Leads cannot carry a quotation yet — confirm the lead to add work.'
+      });
+    }
+  });
 
 export const clientUpdateSchema = z.object({
   name: text(120).min(2).optional(),
@@ -91,7 +113,9 @@ export const clientUpdateSchema = z.object({
   email: emailField.optional(),
   address: optionalText(500).optional(),
   notes: optionalText(2000).optional(),
-  next_meeting_at: meetingField.optional()
+  next_meeting_at: meetingField.optional(),
+  lead_source: optionalText(120).optional(),
+  next_follow_up_at: meetingField.optional()
 });
 
 export const serviceUpdateSchema = z.object({

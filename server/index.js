@@ -7,6 +7,7 @@ import { ping, closePool } from './db.js';
 import { securityHeaders, csrfCookieMiddleware, csrfProtection, rateLimit, errorHandler, clientIp } from './lib/http.js';
 import { attachSession } from './lib/middleware.js';
 import { startNotificationWorker } from './lib/notify.js';
+import { startReminderWorker } from './lib/reminders.js';
 import { deleteExpiredSessions } from './lib/auth.js';
 import authRoutes from './routes/auth.js';
 import clientRoutes, { servicesRouter, softwareRouter } from './routes/clients.js';
@@ -200,6 +201,7 @@ export async function startServer() {
   });
 
   startNotificationWorker();
+  startReminderWorker();
   await deleteExpiredSessions().catch(() => {});
   const cleanup = setInterval(() => deleteExpiredSessions().catch(() => {}), 60 * 60_000);
   cleanup.unref?.();

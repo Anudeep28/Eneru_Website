@@ -1,4 +1,5 @@
 import express from 'express';
+import { z } from 'zod';
 import { query, queryOne, transaction } from '../db.js';
 import config from '../config.js';
 import { asyncRoute, notFound, badRequest, pagination } from '../lib/http.js';
@@ -13,8 +14,10 @@ import {
 } from '../lib/validation.js';
 import { requireAuth, uuidParam } from '../lib/middleware.js';
 import { logActivity, clientActivity } from '../lib/activity.js';
+import { getSettings } from '../lib/settings.js';
 import { ensureQuoteIdentity } from '../lib/quote-data.js';
 import { queueWelcomeNotifications, queueCompletionNotifications, queueThankYouNotifications, quoteUrl } from '../lib/notify.js';
+import { sendReminderDigestNow } from '../lib/reminders.js';
 import { formatDateTime, formatDate, daysUntil } from '../lib/util.js';
 
 const clientsRouter = express.Router();
@@ -160,7 +163,7 @@ clientsRouter.get(
     const filters = [];
     const params = [];
     const status = String(req.query.status || 'active');
-    if (['active', 'completed', 'archived'].includes(status)) {
+    if (['lead', 'active', 'completed', 'archived'].includes(status)) {
       params.push(status);
       filters.push(`c.status = $${params.length}`);
     }
@@ -187,6 +190,7 @@ clientsRouter.get(
         `SELECT c.id, c.name, c.business_name, c.mobile, c.email, c.status,
                 c.next_meeting_at, c.completed_at, c.created_at, c.quote_number, c.quote_token,
                 c.welcome_sent_at, c.is_sample,
+                c.lead_source, c.next_follow_up_at, c.follow_up_count, c.last_follow_up_at,
                 s.service_count, s.open_count, s.completed_count, s.overdue_count,
                 s.next_due, s.total_amount, s.my_amount, s.outsourced_amount
          FROM clients c
@@ -211,7 +215,7 @@ clientsRouter.get(
     ]);
 
     const { rows: statusRows } = await query('SELECT status, count(*)::int AS count FROM clients GROUP BY status');
-    const statusCounts = { active: 0, completed: 0, archived: 0 };
+    const statusCounts = { lead: 0, active: 0, completed: 0, archived: 0 };
     for (const row of statusRows) statusCounts[row.status] = row.count;
     const total = countResult.rows[0]?.total ?? 0;
 
@@ -236,12 +240,13 @@ clientsRouter.post(
   '/',
   asyncRoute(async (req, res) => {
     const data = parse(clientCreateSchema, req.body);
-    const notificationQueue = [];
+    const isLead = data.status === 'lead';
 
     const client = await transaction(async (tx) => {
       const { rows } = await tx(
-        `INSERT INTO clients (name, business_name, mobile, email, address, notes, next_meeting_at, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO clients (name, business_name, mobile, email, address, notes,
+                              next_meeting_at, created_by, status, lead_source, next_follow_up_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          RETURNING *`,
         [
           data.name,
@@ -251,7 +256,12 @@ clientsRouter.post(
           data.address ?? null,
           data.notes ?? null,
           data.next_meeting_at ?? null,
-          req.user.id
+          req.user.id,
+          isLead ? 'lead' : 'active',
+          isLead ? (data.lead_source ?? null) : null,
+          isLead
+            ? data.next_follow_up_at ?? new Date(Date.now() + 3 * 86_400_000).toISOString()
+            : null
         ]
       );
       const created = rows[0];
@@ -266,9 +276,11 @@ clientsRouter.post(
           clientId: created.id,
           entityType: 'client',
           entityId: created.id,
-          action: 'client.created',
-          message: `Added ${created.name}${created.business_name ? ` (${created.business_name})` : ''} with ${data.services.length} service${data.services.length === 1 ? '' : 's'}.`,
-          meta: { service_count: data.services.length }
+          action: isLead ? 'lead.created' : 'client.created',
+          message: isLead
+            ? `Added ${created.name}${created.business_name ? ` (${created.business_name})` : ''} as a lead — follow-up reminders started.`
+            : `Added ${created.name}${created.business_name ? ` (${created.business_name})` : ''} with ${data.services.length} service${data.services.length === 1 ? '' : 's'}.`,
+          meta: isLead ? { follow_up_at: created.next_follow_up_at } : { service_count: data.services.length }
         },
         tx
       );
@@ -277,7 +289,7 @@ clientsRouter.post(
 
     let notified = [];
     let warning = null;
-    if (data.send_welcome) {
+    if (!isLead && data.send_welcome) {
       try {
         notified = await queueWelcomeNotifications(client, { actorId: req.user.id });
       } catch (error) {
@@ -292,10 +304,39 @@ clientsRouter.post(
       warning,
       message:
         warning ||
-        (notified.length > 0
-          ? 'Client added. Welcome message and quotation queued for email and WhatsApp.'
-          : 'Client added. Welcome message was not queued (check notification settings or client contact details).')
+        (isLead
+          ? 'Lead saved. No messages were sent — you will be nudged to follow up every 3 days.'
+          : notified.length > 0
+            ? 'Client added. Welcome message and quotation queued for email and WhatsApp.'
+            : 'Client added. Welcome message was not queued (check notification settings or client contact details).')
     });
+  })
+);
+
+/* ------------------------------------------------------------------ */
+/* Reminders — must be declared before "/:id" so the literal path wins */
+/* ------------------------------------------------------------------ */
+
+// Send the follow-up digest to the team right now, without waiting for the sweep.
+clientsRouter.post(
+  '/reminders/send-now',
+  asyncRoute(async (_req, res) => {
+    const result = await sendReminderDigestNow();
+    res.json({
+      leads: result.leads,
+      recipients: result.recipients,
+      message: result.leads
+        ? `Follow-up digest sent to ${result.recipients.length} recipient${result.recipients.length === 1 ? '' : 's'}.`
+        : 'There are no leads in the pipeline to report.'
+    });
+  })
+);
+
+clientsRouter.get(
+  '/reminders/settings',
+  asyncRoute(async (_req, res) => {
+    const settings = await getSettings({ fresh: true });
+    res.json({ reminders: reminderSettings(settings) });
   })
 );
 
@@ -421,12 +462,22 @@ clientsRouter.post(
   asyncRoute(async (req, res) => {
     const current = await queryOne('SELECT * FROM clients WHERE id = $1', [req.params.id]);
     if (!current) throw notFound('That client could not be found.');
-    await query(
-      `UPDATE clients
-       SET status = 'active', completed_at = NULL, thank_you_sent_at = NULL
-       WHERE id = $1`,
-      [current.id]
-    );
+    // Reopening a finished engagement must also reopen its completed work,
+    // otherwise the client shows as active with zero open work items.
+    await transaction(async (tx) => {
+      await tx(
+        `UPDATE client_services
+         SET status = 'open', completed_at = NULL, completion_notified_at = NULL
+         WHERE client_id = $1 AND status = 'completed'`,
+        [current.id]
+      );
+      await tx(
+        `UPDATE clients
+         SET status = 'active', completed_at = NULL, thank_you_sent_at = NULL
+         WHERE id = $1`,
+        [current.id]
+      );
+    });
     await logActivity({
       actorId: req.user.id,
       clientId: current.id,
@@ -436,9 +487,156 @@ clientsRouter.post(
       message: `${current.name} reopened from history.`
     });
     const detail = await loadClientDetail(current.id);
-    res.json({ ...detail, message: 'Client reopened.' });
+    res.json({ ...detail, message: 'Client reopened. Previously completed work is open again.' });
   })
 );
+
+/* ------------------------------------------------------------------ */
+/* Leads — pipeline follow-up                                          */
+/* ------------------------------------------------------------------ */
+
+// Confirm a lead: it becomes a real client, needs at least one service, and
+// the welcome + quotation go out only at this point (never on lead creation).
+clientsRouter.post(
+  '/:id/confirm',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const data = parse(clientCreateSchema.partial().extend({ status: z.literal('active').optional() }), {
+      ...req.body,
+      status: 'active'
+    });
+    const current = await queryOne('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    if (!current) throw notFound('That client could not be found.');
+    if (current.status !== 'lead') throw badRequest('Only a lead can be confirmed.');
+    if (!current.mobile) throw badRequest('Add a mobile number before confirming this lead.');
+
+    // Merge any scope supplied with the confirmation over what is stored.
+    const services = Array.isArray(data.services) ? data.services : [];
+    if (services.length === 0) {
+      throw badRequest('Add at least one service before confirming — the welcome note carries a quotation.');
+    }
+
+    await transaction(async (tx) => {
+      const sets = ['status = $2', 'confirmed_at = now()', 'next_follow_up_at = NULL'];
+      const params = [current.id, 'active'];
+      if (data.name !== undefined) {
+        params.push(data.name);
+        sets.push(`name = $${params.length}`);
+      }
+      if (data.business_name !== undefined) {
+        params.push(data.business_name || '');
+        sets.push(`business_name = $${params.length}`);
+      }
+      if (data.email !== undefined) {
+        params.push(data.email || null);
+        sets.push(`email = $${params.length}`);
+      }
+      if (data.address !== undefined) {
+        params.push(data.address);
+        sets.push(`address = $${params.length}`);
+      }
+      if (data.notes !== undefined) {
+        params.push(data.notes);
+        sets.push(`notes = $${params.length}`);
+      }
+      if (data.next_meeting_at !== undefined) {
+        params.push(data.next_meeting_at);
+        sets.push(`next_meeting_at = $${params.length}`);
+      }
+      await tx(`UPDATE clients SET ${sets.join(', ')} WHERE id = $1`, params);
+
+      let sortOrder = 10;
+      for (const service of services) {
+        await insertService(tx, current.id, service, sortOrder);
+        sortOrder += 10;
+      }
+      await logActivity(
+        {
+          actorId: req.user.id,
+          clientId: current.id,
+          entityType: 'client',
+          entityId: current.id,
+          action: 'lead.confirmed',
+          message: `${current.name} confirmed as a client with ${services.length} service${services.length === 1 ? '' : 's'}. Welcome note queued.`
+        },
+        tx
+      );
+    });
+
+    const fresh = await queryOne('SELECT * FROM clients WHERE id = $1', [current.id]);
+    let notified = [];
+    let warning = null;
+    try {
+      notified = await queueWelcomeNotifications(fresh, { actorId: req.user.id });
+    } catch (error) {
+      console.error('[clients] welcome queue failed after confirm:', error.message);
+      warning = 'Lead confirmed, but the welcome message could not be queued. Use “Resend quote” to try again.';
+    }
+    const detail = await loadClientDetail(current.id);
+    res.json({
+      ...detail,
+      notified: notified.length,
+      warning,
+      message:
+        warning ||
+        (notified.length
+          ? 'Lead confirmed. Welcome note and quotation are on their way.'
+          : 'Lead confirmed. Welcome note was not queued (check contact details / notification settings).')
+    });
+  })
+);
+
+// Snooze the next reminder by N days (default: the configured interval).
+clientsRouter.post(
+  '/:id/snooze',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const current = await queryOne('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    if (!current) throw notFound('That client could not be found.');
+    if (current.status !== 'lead') throw badRequest('Only leads have follow-up reminders.');
+    const days = Math.min(90, Math.max(1, Number.parseInt(req.body?.days ?? '3', 10) || 3));
+    const row = await queryOne(
+      `UPDATE clients
+       SET next_follow_up_at = now() + ($2 || ' days')::interval
+       WHERE id = $1 RETURNING next_follow_up_at`,
+      [current.id, String(days)]
+    );
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.id,
+      entityType: 'client',
+      entityId: current.id,
+      action: 'lead.snoozed',
+      message: `Follow-up for ${current.name} snoozed ${days} day${days === 1 ? '' : 's'}.`
+    });
+    res.json({
+      ...(await loadClientDetail(current.id)),
+      message: `Follow-up snoozed for ${days} day${days === 1 ? '' : 's'}.`
+    });
+  })
+);
+
+// Archive a lead that has gone cold.
+clientsRouter.post(
+  '/:id/archive',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const current = await queryOne('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    if (!current) throw notFound('That client could not be found.');
+    await query(`UPDATE clients SET status = 'archived', next_follow_up_at = NULL WHERE id = $1`, [current.id]);
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.id,
+      entityType: 'client',
+      entityId: current.id,
+      action: 'client.archived',
+      message: `${current.name} archived — reminders stopped.`
+    });
+    res.json({ ...(await loadClientDetail(current.id)), message: `${current.name} archived. Reminders stopped.` });
+  })
+);
+
+// Send the follow-up digest to the team right now (route declared above).
 
 clientsRouter.post(
   '/:id/send-welcome',

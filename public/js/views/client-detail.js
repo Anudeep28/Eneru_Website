@@ -219,6 +219,7 @@ export default {
       const cancelled = services.filter((service) => service.status === 'cancelled').length;
       const activeServices = services.filter((service) => service.status !== 'cancelled');
       const allWorkDone = activeServices.length > 0 && activeServices.every((service) => service.status === 'completed');
+      const isLead = c.status === 'lead';
       const meeting = c.next_meeting_at ? dateTime(c.next_meeting_at) : null;
       const wa = waHref(c.mobile);
 
@@ -248,27 +249,56 @@ export default {
               </div>
             </div>
             <div class="client-hero-actions">
-              <button class="btn btn-outline" type="button" data-action="resend">${icon('send')} Resend quote</button>
+              ${isLead
+                ? html`
+                    <button class="btn btn-primary" type="button" data-action="confirm-lead">${icon('check-circle')} Confirm as client</button>
+                    <button class="btn btn-outline" type="button" data-action="snooze-lead">${icon('clock')} Snooze follow-up</button>
+                    <button class="btn btn-outline" type="button" data-action="archive-lead">${icon('folder')} Archive lead</button>
+                  `
+                : html`
+                    <button class="btn btn-outline" type="button" data-action="resend">${icon('send')} Resend quote</button>
+                    ${c.status === 'completed'
+                      ? html`<button class="btn btn-secondary" type="button" data-action="reopen-client">${icon('refresh')} Reopen client</button>`
+                      : html`<button class="btn btn-secondary" type="button" data-action="complete-client">${icon('check-circle')} Mark completed</button>`}
+                  `}
               <button class="btn btn-outline" type="button" data-action="edit-client">${icon('edit')} Edit details</button>
-              ${c.status === 'completed'
-                ? html`<button class="btn btn-secondary" type="button" data-action="reopen-client">${icon('refresh')} Reopen client</button>`
-                : html`<button class="btn btn-secondary" type="button" data-action="complete-client">${icon('check-circle')} Mark completed</button>`}
               <button class="icon-btn danger" type="button" data-action="delete-client" title="Delete client">${icon('trash')}</button>
             </div>
           </section>
 
-          <section class="summary-grid">
-            ${statCard({ label: 'Total quotation', value: money(totals.total), icon: 'receipt', tone: 'accent', foot: `${services.length} ${pluralize(services.length, 'service')}` })}
-            ${statCard({ label: 'Studio amount', value: money(totals.mine), icon: 'wallet', tone: 'success', foot: 'Your revenue share' })}
-            ${statCard({ label: 'Outsourced cost', value: money(totals.outsourced), icon: 'package', tone: 'info', foot: 'Vendor payouts' })}
-            ${statCard({
-              label: 'Open work',
-              value: String(totals.openCount),
-              icon: 'briefcase',
-              tone: totals.overdueCount ? 'danger' : 'purple',
-              foot: totals.overdueCount ? `${totals.overdueCount} overdue` : `${completed} completed`
-            })}
-          </section>
+          ${isLead
+            ? html`
+                <div class="callout lead-callout">
+                  ${icon('target')}
+                  <div>
+                    <strong>This is a lead in discussion.</strong>
+                    <p>
+                      No quotation or welcome note has been sent — the client is only contacted once you confirm.
+                      ${c.next_follow_up_at
+                        ? html` The team will be nudged on <strong>${dateTime(c.next_follow_up_at)}</strong>.`
+                        : ''}
+                      ${c.follow_up_count
+                        ? html` ${c.follow_up_count} follow-up${c.follow_up_count === 1 ? '' : 's'} sent so far.`
+                        : ''}
+                      ${c.lead_source ? html` <span class="muted">Source: ${c.lead_source}.</span>` : ''}
+                    </p>
+                  </div>
+                </div>
+              `
+            : html`
+                <section class="summary-grid">
+                  ${statCard({ label: 'Total quotation', value: money(totals.total), icon: 'receipt', tone: 'accent', foot: `${services.length} ${pluralize(services.length, 'service')}` })}
+                  ${statCard({ label: 'Studio amount', value: money(totals.mine), icon: 'wallet', tone: 'success', foot: 'Your revenue share' })}
+                  ${statCard({ label: 'Outsourced cost', value: money(totals.outsourced), icon: 'package', tone: 'info', foot: 'Vendor payouts' })}
+                  ${statCard({
+                    label: 'Open work',
+                    value: String(totals.openCount),
+                    icon: 'briefcase',
+                    tone: totals.overdueCount ? 'danger' : 'purple',
+                    foot: totals.overdueCount ? `${totals.overdueCount} overdue` : `${completed} completed`
+                  })}
+                </section>
+              `}
 
           ${allWorkDone && c.status === 'active'
             ? html`
@@ -295,18 +325,22 @@ export default {
                       ${openCount()} open · ${completed} completed${cancelled ? ` · ${cancelled} cancelled` : ''}
                     </p>
                   </div>
-                  ${c.status === 'completed'
-                    ? html`<span class="badge badge-muted">Archived client</span>`
-                    : html`<button class="btn btn-primary btn-sm" type="button" data-action="add-service">${icon('plus')} Add service</button>`}
+                  ${isLead
+                    ? html`<span class="badge badge-muted">Add work after confirming</span>`
+                    : c.status === 'completed'
+                      ? html`<span class="badge badge-muted">Archived client</span>`
+                      : html`<button class="btn btn-primary btn-sm" type="button" data-action="add-service">${icon('plus')} Add service</button>`}
                 </div>
                 <div class="card-body services-list">
                   ${services.length
                     ? services.map(workCard)
                     : emptyState({
                         icon: 'briefcase',
-                        title: 'No services yet',
-                        text: 'Add the work you are doing for this client to start tracking deadlines and amounts.',
-                        action: c.status === 'completed'
+                        title: isLead ? 'No work quoted yet' : 'No services yet',
+                        text: isLead
+                          ? 'Confirm this lead to add the work you will deliver and generate a quotation.'
+                          : 'Add the work you are doing for this client to start tracking deadlines and amounts.',
+                        action: c.status === 'completed' || isLead
                           ? ''
                           : html`<button class="btn btn-primary" type="button" data-action="add-service">${icon('plus')} Add service</button>`
                       })}
@@ -342,7 +376,9 @@ export default {
             </div>
 
             <aside class="detail-side">
-              <section class="card quote-card">
+              ${isLead
+                ? ''
+                : html`<section class="card quote-card">
                 <div class="card-head bordered">
                   <div>
                     <h3 class="card-title">Quotation</h3>
@@ -363,7 +399,7 @@ export default {
                     <button class="icon-btn sm" type="button" data-action="copy-quote" title="Copy quotation link">${icon('copy')}</button>
                   </div>
                 </div>
-              </section>
+              </section>`}
 
               <section class="card">
                 <div class="card-head bordered">
@@ -728,9 +764,114 @@ export default {
       });
     }
 
+    function confirmLeadModal() {
+      const c = data.client;
+      const modal = openModal({
+        title: 'Confirm as client',
+        subtitle: `${c.name} · add the work to quote`,
+        size: 'lg',
+        body: html`
+          <div class="callout callout-success" style="margin-bottom:16px">
+            ${icon('check-circle')}
+            <div>
+              <strong>Confirming turns this lead into a client.</strong>
+              <p>Add at least one priced service — the welcome note and quotation are sent to the client as soon as you confirm.</p>
+            </div>
+          </div>
+          ${serviceFormHtml()}
+        `,
+        footer: html`
+          <button class="btn btn-outline" type="button" data-cancel>Cancel</button>
+          <button class="btn btn-primary" type="button" data-save>${icon('check-circle')} Confirm & send welcome</button>
+        `
+      });
+      const root = modal.element;
+      modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
+      modal.element.querySelector('[data-save]')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        const nameInput = root.querySelector('#sf-name');
+        const nameValue = nameInput.value.trim();
+        if (!nameValue) {
+          nameInput.closest('.field').classList.add('has-error');
+          nameInput.closest('.field').querySelector('.field-error').textContent = 'Add at least one service to quote.';
+          nameInput.focus();
+          return;
+        }
+        const matched = catalog.find((item) => item.name.toLowerCase() === nameValue.toLowerCase());
+        const service = {
+          service_id: matched?.id ?? null,
+          service_name: nameValue,
+          service_type: root.querySelector('#sf-type').value,
+          priority: root.querySelector('#sf-priority').value,
+          status: root.querySelector('#sf-status').value,
+          due_date: root.querySelector('#sf-due').value || null,
+          vendor_name: root.querySelector('#sf-vendor').value.trim() || null,
+          outsourced_amount: Number(root.querySelector('#sf-outsourced').value) || 0,
+          my_amount: Number(root.querySelector('#sf-mine').value) || 0,
+          notes: root.querySelector('#sf-notes').value.trim() || null
+        };
+        if (!service.my_amount && !service.outsourced_amount) {
+          toast('Enter a priced amount for this service.', 'error');
+          return;
+        }
+        button.disabled = true;
+        try {
+          const result = await api(`/clients/${params.id}/confirm`, { method: 'POST', body: { services: [service] } });
+          toast(result.message || 'Lead confirmed.', 'success', 5200);
+          modal.close();
+          await reload();
+          scheduleRefresh(1600);
+        } catch (error) {
+          toast(error.message, 'error');
+          button.disabled = false;
+        }
+      });
+    }
+
+    function snoozeLeadModal() {
+      const c = data.client;
+      const current = c.next_follow_up_at ? dateTime(c.next_follow_up_at) : null;
+      const modal = openModal({
+        title: 'Snooze follow-up',
+        subtitle: `Next nudge currently ${current || 'not set'}`,
+        body: html`
+          <form id="snooze-form" class="stack">
+            <div class="field">
+              <label for="sn-days">Remind the team again in</label>
+              <select class="select" id="sn-days">
+                <option value="3">3 days (default)</option>
+                <option value="7">1 week</option>
+                <option value="14">2 weeks</option>
+                <option value="30">1 month</option>
+              </select>
+            </div>
+          </form>
+        `,
+        footer: html`
+          <button class="btn btn-outline" type="button" data-cancel>Cancel</button>
+          <button class="btn btn-primary" type="button" data-save>${icon('clock')} Snooze</button>
+        `
+      });
+      modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
+      modal.element.querySelector('[data-save]')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const days = Number(modal.element.querySelector('#sn-days').value) || 3;
+          const result = await api(`/clients/${params.id}/snooze`, { method: 'POST', body: { days } });
+          toast(result.message || 'Follow-up snoozed.', 'success');
+          modal.close();
+          await reload();
+        } catch (error) {
+          toast(error.message, 'error');
+          button.disabled = false;
+        }
+      });
+    }
+
     page.addEventListener('click', async (event) => {
       const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
+      if (!(target instanceof Element)) return;
       const actionBtn = target.closest('[data-action]');
       if (!actionBtn) return;
       const action = actionBtn.dataset.action;
@@ -738,6 +879,27 @@ export default {
 
       try {
         switch (action) {
+          case 'confirm-lead':
+            confirmLeadModal();
+            break;
+          case 'snooze-lead':
+            snoozeLeadModal();
+            break;
+          case 'archive-lead': {
+            const confirmed = await confirmDialog({
+              title: 'Archive this lead?',
+              message: `Archive ${data.client.name} and stop all follow-up reminders?`,
+              detail: 'The lead stays in the CRM under archived clients. You can reopen them later if talks resume.',
+              confirmText: 'Archive lead',
+              tone: 'danger',
+              icon: 'folder'
+            });
+            if (!confirmed) break;
+            const result = await api(`/clients/${params.id}/archive`, { method: 'POST' });
+            toast(result.message || 'Lead archived.', 'success');
+            window.location.hash = '#/clients';
+            break;
+          }
           case 'copy-quote': {
             const ok = await copyText(data.client.quote_url);
             toast(ok ? 'Quotation link copied.' : 'Could not copy the link.', ok ? 'success' : 'error');

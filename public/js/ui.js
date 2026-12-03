@@ -290,6 +290,7 @@ export function dueMeta(dueDate) {
 /* ------------------------------------------------------------------ */
 
 const STATUS_META = {
+  lead: { label: 'Lead', tone: 'warning' },
   active: { label: 'Active', tone: 'success' },
   completed: { label: 'Completed', tone: 'muted' },
   archived: { label: 'Archived', tone: 'muted' },

@@ -31,6 +31,23 @@ function summaryCards(clients, status) {
   const total = clients.reduce((sum, client) => sum + Number(client.total_amount || 0), 0);
   const openWorks = clients.reduce((sum, client) => sum + Number(client.open_count || 0), 0);
   const overdue = clients.reduce((sum, client) => sum + Number(client.overdue_count || 0), 0);
+  if (status === 'lead') {
+    const dueNow = clients.filter(
+      (client) => client.next_follow_up_at && new Date(client.next_follow_up_at) <= new Date()
+    ).length;
+    const nearStale = clients.filter((client) => Number(client.follow_up_count || 0) >= 4).length;
+    const thisMonth = clients.filter((client) => {
+      const when = new Date(client.created_at);
+      const now = new Date();
+      return when.getMonth() === now.getMonth() && when.getFullYear() === now.getFullYear();
+    }).length;
+    return html`
+      ${statCard({ label: 'Leads in pipeline', value: number(clients.length), icon: 'users', tone: 'accent', foot: 'Discussions ongoing' })}
+      ${statCard({ label: 'Follow-up due', value: number(dueNow), icon: 'alert', tone: dueNow ? 'danger' : 'success', foot: dueNow ? 'Nudge sent to team' : 'All followed up' })}
+      ${statCard({ label: 'Near stale', value: number(nearStale), icon: 'clock', tone: nearStale ? 'warning' : 'info', foot: '4+ nudges sent' })}
+      ${statCard({ label: 'Added this month', value: number(thisMonth), icon: 'calendar', tone: 'info', foot: 'New enquiries' })}
+    `;
+  }
   if (status === 'completed') {
     const thisMonth = clients.filter((client) => {
       if (!client.completed_at) return false;
@@ -69,6 +86,28 @@ function clientRow(client, status) {
           ${client.is_sample ? html`<span class="badge badge-muted tiny-badge">Sample</span>` : ''}
         </div>
       </td>
+      ${status === 'lead'
+        ? html`
+            <td data-label="Stage">
+              <span class="badge badge-warning tiny-badge">Lead</span>
+              ${client.lead_source ? html`<span class="muted small"> · ${client.lead_source}</span>` : ''}
+            </td>
+            <td data-label="Follow-up">
+              ${client.next_follow_up_at
+                ? html`<span class="badge ${dueMeta(client.next_follow_up_at).badgeClass}">${dueMeta(client.next_follow_up_at).label}</span>`
+                : html`<span class="muted">—</span>`}
+              <span class="muted small"> · nudge ${number(client.follow_up_count || 0)}/5</span>
+            </td>
+            <td data-label="Added" class="right">
+              <span class="cell-strong tabular">${date(client.created_at)}</span>
+            </td>
+            <td data-label="Next meeting">
+              <span class="nowrap">${meeting}</span>
+            </td>
+            <td class="row-chevron">${icon('chevron-right')}</td>
+          </tr>
+        `
+        : html`
       <td data-label="Work">
         <span class="work-chip">
           <strong>${number(client.open_count || 0)}</strong> open
@@ -89,10 +128,19 @@ function clientRow(client, status) {
       </td>
       <td class="row-chevron">${icon('chevron-right')}</td>
     </tr>
+      `}
   `;
 }
 
 function emptyMarkup(status) {
+  if (status === 'lead') {
+    return emptyState({
+      icon: 'users',
+      title: 'No leads in the pipeline',
+      text: 'Add an enquiry that is still in discussion. The CRM will nudge you every 3 days until you confirm them or the lead goes stale.',
+      action: html`<a class="btn btn-primary" href="#/clients/new">${icon('plus')} Add a lead</a>`
+    });
+  }
   if (status === 'completed') {
     return emptyState({
       icon: 'folder',
@@ -124,7 +172,7 @@ export default {
           ]
         : SORT_OPTIONS,
       clients: [],
-      counts: { active: 0, completed: 0, archived: 0 },
+      counts: { lead: 0, active: 0, completed: 0, archived: 0 },
       pagination: { total: 0, page: 1, limit: 200, hasMore: false }
     };
 
@@ -150,10 +198,10 @@ export default {
       ? html``
       : html`
           <div class="client-tabs" role="tablist" aria-label="Client status">
-            ${['active', 'completed', 'archived'].map(
+            ${['lead', 'active', 'completed', 'archived'].map(
               (status) => html`
                 <button class="client-tab ${state.status === status ? 'active' : ''}" type="button" data-status="${status}" role="tab">
-                  ${status === 'active' ? 'Active' : status === 'completed' ? 'Completed' : 'Archived'}
+                  ${status === 'lead' ? 'Leads' : status === 'active' ? 'Active' : status === 'completed' ? 'Completed' : 'Archived'}
                   <span class="tab-count" data-count="${status}">${state.counts[status] ?? 0}</span>
                 </button>
               `
@@ -198,12 +246,23 @@ export default {
             <table class="table clients-table">
               <thead>
                 <tr>
-                  <th>Client</th>
-                  <th>Work</th>
-                  <th>${state.status === 'completed' ? 'Completed' : 'Next due'}</th>
-                  <th class="right">Quote value</th>
-                  <th>${state.status === 'completed' ? 'Scope' : 'Next meeting'}</th>
-                  <th class="row-chevron"></th>
+                  ${state.status === 'lead'
+                    ? html`
+                        <th>Lead</th>
+                        <th>Stage</th>
+                        <th>Next follow-up</th>
+                        <th class="right">Added</th>
+                        <th>Next meeting</th>
+                        <th class="row-chevron"></th>
+                      `
+                    : html`
+                        <th>Client</th>
+                        <th>Work</th>
+                        <th>${state.status === 'completed' ? 'Completed' : 'Next due'}</th>
+                        <th class="right">Quote value</th>
+                        <th>${state.status === 'completed' ? 'Scope' : 'Next meeting'}</th>
+                        <th class="row-chevron"></th>
+                      `}
                 </tr>
               </thead>
               <tbody id="clients-body">${state.clients.map((client) => clientRow(client, state.status))}</tbody>

@@ -161,7 +161,11 @@ With gratitude,
 {{owner_name}}, {{company_name}}`,
     notify_welcome_on_create: true,
     notify_on_completion: true,
-    notify_thank_you_on_completion: true
+    notify_thank_you_on_completion: true,
+    reminders_enabled: true,
+    reminder_interval_days: 3,
+    reminder_max_nudges: 5,
+    reminder_recipients: ['bhagyashree@eneruopc.in', 'patilanudeep28@gmail.com']
   }
 };
 
