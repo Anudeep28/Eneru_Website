@@ -398,6 +398,11 @@ export default {
                     <a class="btn btn-outline btn-sm" href="${c.quote_url}/pdf" target="_blank" rel="noopener noreferrer" title="Download PDF">${icon('download')} PDF</a>
                     <button class="icon-btn sm" type="button" data-action="copy-quote" title="Copy quotation link">${icon('copy')}</button>
                   </div>
+                  ${c.status === 'active' && data.services.length
+                    ? html`<button class="btn btn-outline btn-sm quote-notify" type="button" data-action="notify-quote">
+                        ${icon('send')} Notify client of updated quotation
+                      </button>`
+                    : ''}
                 </div>
               </section>`}
 
@@ -883,6 +888,27 @@ export default {
             const result = await api(`/clients/${params.id}/archive`, { method: 'POST' });
             toast(result.message || 'Lead archived.', 'success');
             window.location.hash = '#/clients';
+            break;
+          }
+          case 'notify-quote': {
+            const total = money(data.totals.total);
+            const count = data.services.filter((s) => s.status !== 'cancelled').length;
+            const channels = [data.client.email ? 'email' : null, data.client.mobile ? 'WhatsApp' : null]
+              .filter(Boolean)
+              .join(' and ');
+            const confirmed = await confirmDialog({
+              title: 'Send the updated quotation?',
+              message: `Email ${channels} to ${data.client.name} showing the current scope — ${count} service${count === 1 ? '' : 's'}, total ${total}?`,
+              detail: 'This uses the same quotation link they already have, so old links keep working. Adding a service does not notify anyone on its own — this is that notification.',
+              confirmText: 'Send update',
+              tone: 'primary',
+              icon: 'send'
+            });
+            if (!confirmed) break;
+            const result = await api(`/clients/${params.id}/notify-quote`, { method: 'POST' });
+            toast(result.message || 'Updated quotation sent.', 'success', 5200);
+            await reload();
+            scheduleRefresh(1600);
             break;
           }
           case 'copy-quote': {

@@ -16,7 +16,7 @@ import { requireAuth, uuidParam } from '../lib/middleware.js';
 import { logActivity, clientActivity } from '../lib/activity.js';
 import { getSettings } from '../lib/settings.js';
 import { ensureQuoteIdentity } from '../lib/quote-data.js';
-import { queueWelcomeNotifications, queueCompletionNotifications, queueThankYouNotifications, quoteUrl } from '../lib/notify.js';
+import { queueWelcomeNotifications, queueCompletionNotifications, queueThankYouNotifications, queueQuoteUpdateNotifications, quoteUrl } from '../lib/notify.js';
 import { sendReminderDigestNow, reminderSettings, nextNudgeAt } from '../lib/reminders.js';
 import { formatDateTime, formatDate, daysUntil } from '../lib/util.js';
 
@@ -659,6 +659,33 @@ clientsRouter.post(
       ...detail,
       notified: notified.length,
       message: `Welcome message and quotation resent (${notified.length} messages).`
+    });
+  })
+);
+
+// Tell an existing client their quotation changed after scope was added.
+// Keeps the existing quote_token, so links already sent keep working.
+clientsRouter.post(
+  '/:id/notify-quote',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const client = await queryOne('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    if (!client) throw notFound('That client could not be found.');
+    if (client.status === 'lead') {
+      throw badRequest('This is still a lead — confirm it first. Leads must never be emailed automatically.');
+    }
+    if (!client.email && !client.mobile) {
+      throw badRequest('Add an email or mobile number before notifying the client.');
+    }
+    const notified = await queueQuoteUpdateNotifications(client.id, { actorId: req.user.id });
+    if (notified.length === 0) {
+      throw badRequest('The quotation could not be built. Add at least one service first.');
+    }
+    const detail = await loadClientDetail(client.id);
+    res.json({
+      ...detail,
+      notified: notified.length,
+      message: `Updated quotation sent to ${client.name} (${notified.length} message${notified.length === 1 ? '' : 's'}).`
     });
   })
 );

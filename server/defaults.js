@@ -108,6 +108,37 @@ Total: {{grand_total}}
 View the full quotation: {{quote_link}}
 
 We will keep you updated on every milestone here. — {{owner_name}}, {{company_name}}`,
+    quote_update_email_subject: 'Updated quotation {{quote_number}} — {{company_name}}',
+    quote_update_email_body: `Hi {{client_name}},
+
+We have added some work to your project and your quotation {{quote_number}} has been updated.
+
+Here is the current scope:
+
+{{items_summary}}
+
+Updated total: {{grand_total}}
+View the updated quotation here: {{quote_link}}
+
+The link above is the same one we shared earlier, so it now shows the latest version. If anything needs adjusting, just reply to this email or message us on WhatsApp.
+
+Warm regards,
+{{owner_name}}
+{{company_name}}
+{{company_phone}}`,
+    quote_update_whatsapp: `Hi {{client_name}},
+
+We have updated your quotation {{quote_number}} for {{business_name}}.
+
+Current scope:
+{{items_summary}}
+
+Updated total: {{grand_total}}
+
+View the updated quotation: {{quote_link}}
+(The same link as before — it now shows the latest version.)
+
+— {{owner_name}}, {{company_name}}`,
     completion_email_subject: '{{service_name}} is complete — {{business_name}}',
     completion_email_body: `Hi {{client_name}},
 

@@ -1654,3 +1654,10 @@
 }
 .lead-callout .icon { color: var(--amber); }
 .lead-callout p { margin-top: 2px; color: var(--muted); }
+
+/* ---------- Quotation: notify client of an updated quote ---------- */
+.quote-notify {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: center;
+}

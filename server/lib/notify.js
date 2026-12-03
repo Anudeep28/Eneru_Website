@@ -150,6 +150,98 @@ export async function queueWelcomeNotifications(client, { actorId = null, force 
 }
 
 /**
+ * Queue a "your quotation has been updated" email + WhatsApp message.
+ *
+ * Used when scope is added to an existing client: adding a service is
+ * deliberately silent, so without this the client's quotation changes but
+ * nobody tells them. Unlike the welcome mail this is NOT idempotent by a
+ * client column — it is an explicit, human-triggered action and the operator
+ * may legitimately send it more than once as scope evolves.
+ *
+ * It reuses the existing quote_token, so links already in the client's inbox
+ * keep working. (The "Resend quote" button re-mints the token, which breaks
+ * previously-sent links — that is why this exists separately.)
+ */
+export async function queueQuoteUpdateNotifications(clientId, { actorId = null } = {}) {
+  const settings = await getSettings({ fresh: true });
+  const client = await queryOne('SELECT * FROM clients WHERE id = $1', [clientId]);
+  if (!client) return [];
+
+  const quoteData = await getQuoteDataByClientId(clientId);
+  if (!quoteData) return [];
+  // A client with no services would render "Updated total: INR 0" — the exact
+  // bug class that told a real client their quotation was zero. Refuse.
+  if (!quoteData.items || quoteData.items.length === 0) return [];
+
+  const values = placeholderValues({ settings, client, quoteData });
+  const created = [];
+
+  await transaction(async (runner) => {
+    if (client.email) {
+      const subject = fillTemplate(
+        settings.notifications.quote_update_email_subject,
+        values
+      );
+      const body = fillTemplate(settings.notifications.quote_update_email_body, values);
+      created.push(
+        await insertNotification(runner, {
+          clientId: client.id,
+          channel: 'email',
+          kind: 'quote',
+          recipient: client.email,
+          subject,
+          body,
+          payload: {
+            quote_number: quoteData.quoteNumber,
+            quote_url: quoteUrl(quoteData.quoteToken),
+            quote_token: quoteData.quoteToken,
+            items_count: quoteData.items.length,
+            grand_total: quoteData.totals.grand_total,
+            mailto_link: buildEmailLinks(client.email, subject, body)
+          }
+        })
+      );
+    }
+
+    if (client.mobile) {
+      const body = fillTemplate(settings.notifications.quote_update_whatsapp, values);
+      created.push(
+        await insertNotification(runner, {
+          clientId: client.id,
+          channel: 'whatsapp',
+          kind: 'quote',
+          recipient: normalisePhone(client.mobile, config.defaultCountryCode),
+          body,
+          payload: {
+            quote_number: quoteData.quoteNumber,
+            quote_url: quoteUrl(quoteData.quoteToken),
+            quote_token: quoteData.quoteToken,
+            items_count: quoteData.items.length,
+            grand_total: quoteData.totals.grand_total,
+            whatsapp_link: whatsappLink(client.mobile, body)
+          }
+        })
+      );
+    }
+
+    await logActivity(
+      {
+        actorId,
+        clientId: client.id,
+        entityType: 'client',
+        entityId: client.id,
+        action: 'quote.update_sent',
+        message: `Updated quotation ${quoteData.quoteNumber} (${quoteData.items.length} items) sent to ${client.name}.`
+      },
+      runner
+    );
+  });
+
+  scheduleDrain();
+  return created;
+}
+
+/**
  * Queue WhatsApp + email completion messages for one finished service.
  * Idempotent: the first caller "claims" the work item.
  */
