@@ -1256,6 +1256,11 @@ export default {
             break;
           }
           default:
+            // Never fail silently. A click on a [data-action] that no case handles
+            // means the markup and the switch have drifted apart — the old symptom
+            // of exactly that was a button that simply did nothing.
+            console.warn('Unhandled data-action:', action);
+            toast('That action is not wired up in this build yet.', 'error');
             break;
         }
       } catch (error) {
