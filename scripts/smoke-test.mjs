@@ -84,7 +84,13 @@ async function main() {
     );
   }
   for (const [key, value] of Object.entries(defaultSettings)) {
-    await query('INSERT INTO app_settings (key, value) VALUES ($1, $2::jsonb)', [key, JSON.stringify(value)]);
+    // Migrations already seed some of these keys (e.g. notifications in 003/004),
+    // so merge the defaults rather than assuming an empty table.
+    await query(
+      `INSERT INTO app_settings (key, value) VALUES ($1, $2::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value = app_settings.value || EXCLUDED.value`,
+      [key, JSON.stringify(value)]
+    );
   }
   const admin = await query(
     `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'admin') RETURNING id`,
