@@ -794,7 +794,7 @@ export default {
 
       modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
 
-      const button = modal.element.querySelector('[data-save]');
+      const saveButton = modal.element.querySelector('[data-save]');
 
       const submit = async () => {
         const titleInput = modal.element.querySelector('#tk-title');
