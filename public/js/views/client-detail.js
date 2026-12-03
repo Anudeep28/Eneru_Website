@@ -544,8 +544,12 @@ export default {
       `;
     }
 
-    function collectServiceForm({ service = null } = {}) {
-      const name = page.querySelector('#sf-name');
+    // NOTE: the modal is mounted into #modal-root, NOT inside `page`, so every
+    // lookup here must be scoped to the modal element passed in. Using
+    // page.querySelector() returned null and threw before the API call ran,
+    // which left the form open and saved nothing.
+    function collectServiceForm(scope, { service = null } = {}) {
+      const name = scope.querySelector('#sf-name');
       const nameValue = name.value.trim();
       if (!nameValue) {
         name.closest('.field').classList.add('has-error');
@@ -557,14 +561,14 @@ export default {
       return {
         service_id: matched?.id ?? null,
         service_name: nameValue,
-        service_type: page.querySelector('#sf-type').value,
-        priority: page.querySelector('#sf-priority').value,
-        status: page.querySelector('#sf-status').value,
-        due_date: page.querySelector('#sf-due').value || null,
-        vendor_name: page.querySelector('#sf-vendor').value.trim() || null,
-        outsourced_amount: Number(page.querySelector('#sf-outsourced').value) || 0,
-        my_amount: Number(page.querySelector('#sf-mine').value) || 0,
-        notes: page.querySelector('#sf-notes').value.trim() || null
+        service_type: scope.querySelector('#sf-type').value,
+        priority: scope.querySelector('#sf-priority').value,
+        status: scope.querySelector('#sf-status').value,
+        due_date: scope.querySelector('#sf-due').value || null,
+        vendor_name: scope.querySelector('#sf-vendor').value.trim() || null,
+        outsourced_amount: Number(scope.querySelector('#sf-outsourced').value) || 0,
+        my_amount: Number(scope.querySelector('#sf-mine').value) || 0,
+        notes: scope.querySelector('#sf-notes').value.trim() || null
       };
     }
 
@@ -583,7 +587,7 @@ export default {
       modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
       modal.element.querySelector('[data-save]')?.addEventListener('click', async (event) => {
         const button = event.currentTarget;
-        const payload = collectServiceForm({ service });
+        const payload = collectServiceForm(modal.element, { service });
         if (!payload) return;
         button.disabled = true;
         try {
@@ -789,27 +793,8 @@ export default {
       modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
       modal.element.querySelector('[data-save]')?.addEventListener('click', async (event) => {
         const button = event.currentTarget;
-        const nameInput = root.querySelector('#sf-name');
-        const nameValue = nameInput.value.trim();
-        if (!nameValue) {
-          nameInput.closest('.field').classList.add('has-error');
-          nameInput.closest('.field').querySelector('.field-error').textContent = 'Add at least one service to quote.';
-          nameInput.focus();
-          return;
-        }
-        const matched = catalog.find((item) => item.name.toLowerCase() === nameValue.toLowerCase());
-        const service = {
-          service_id: matched?.id ?? null,
-          service_name: nameValue,
-          service_type: root.querySelector('#sf-type').value,
-          priority: root.querySelector('#sf-priority').value,
-          status: root.querySelector('#sf-status').value,
-          due_date: root.querySelector('#sf-due').value || null,
-          vendor_name: root.querySelector('#sf-vendor').value.trim() || null,
-          outsourced_amount: Number(root.querySelector('#sf-outsourced').value) || 0,
-          my_amount: Number(root.querySelector('#sf-mine').value) || 0,
-          notes: root.querySelector('#sf-notes').value.trim() || null
-        };
+        const service = collectServiceForm(root);
+        if (!service) return;
         if (!service.my_amount && !service.outsourced_amount) {
           toast('Enter a priced amount for this service.', 'error');
           return;
