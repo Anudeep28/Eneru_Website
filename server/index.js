@@ -28,16 +28,32 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
 
   // Static assets never need a session lookup.
+  //
+  // Cache policy: JS and CSS are served with ETag-backed `no-cache`, not a
+  // max-age. This app is unbundled native ES modules — app.js does
+  // `import './views/client-detail.js'`, and the browser resolves that relative
+  // specifier without any hash of its own. A long max-age therefore let a tab
+  // that stayed open across a deploy keep running stale modules for up to an
+  // hour, which looked exactly like "the button does nothing" because the old
+  // handler was still in memory. `no-cache` still allows a cached copy to be
+  // reused, but forces revalidation (a cheap 304 when unchanged), so the code
+  // the browser runs always matches what the server has.
   app.use(
     express.static(path.join(config.root, 'public'), {
       index: false,
       dotfiles: 'deny',
       etag: true,
-      maxAge: config.isProduction ? '1h' : 0,
+      lastModified: true,
+      maxAge: 0,
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
-        if (filePath.endsWith('.js') || filePath.endsWith('.css')) {
-          res.setHeader('Cache-Control', config.isProduction ? 'public, max-age=3600' : 'no-cache');
+        // Revalidate every load; content-hash-free assets must never go stale.
+        else if (filePath.endsWith('.js') || filePath.endsWith('.css')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+        // Images/fonts are content-addressed by filename in practice and safe.
+        else {
+          res.setHeader('Cache-Control', config.isProduction ? 'public, max-age=86400' : 'no-cache');
         }
       }
     })
