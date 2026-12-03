@@ -165,6 +165,8 @@ With gratitude,
     reminders_enabled: true,
     reminder_interval_days: 3,
     reminder_max_nudges: 5,
+    reminder_hour: 10,
+    reminder_utc_offset: 5.5,
     reminder_recipients: ['bhagyashree@eneruopc.in', 'patilanudeep28@gmail.com']
   }
 };

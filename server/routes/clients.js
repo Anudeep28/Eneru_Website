@@ -17,7 +17,7 @@ import { logActivity, clientActivity } from '../lib/activity.js';
 import { getSettings } from '../lib/settings.js';
 import { ensureQuoteIdentity } from '../lib/quote-data.js';
 import { queueWelcomeNotifications, queueCompletionNotifications, queueThankYouNotifications, quoteUrl } from '../lib/notify.js';
-import { sendReminderDigestNow } from '../lib/reminders.js';
+import { sendReminderDigestNow, reminderSettings, nextNudgeAt } from '../lib/reminders.js';
 import { formatDateTime, formatDate, daysUntil } from '../lib/util.js';
 
 const clientsRouter = express.Router();
@@ -241,6 +241,9 @@ clientsRouter.post(
   asyncRoute(async (req, res) => {
     const data = parse(clientCreateSchema, req.body);
     const isLead = data.status === 'lead';
+    // Snapping a new lead's first nudge to the team's send hour (default 10:00
+    // IST) keeps follow-ups out of the middle of the night.
+    const team = isLead ? reminderSettings(await getSettings({ fresh: true })) : null;
 
     const client = await transaction(async (tx) => {
       const { rows } = await tx(
@@ -260,7 +263,8 @@ clientsRouter.post(
           isLead ? 'lead' : 'active',
           isLead ? (data.lead_source ?? null) : null,
           isLead
-            ? data.next_follow_up_at ?? new Date(Date.now() + 3 * 86_400_000).toISOString()
+            ? data.next_follow_up_at ??
+              nextNudgeAt({ intervalDays: team.intervalDays, hour: team.hour, utcOffset: team.utcOffset }).toISOString()
             : null
         ]
       );
@@ -595,11 +599,13 @@ clientsRouter.post(
     if (!current) throw notFound('That client could not be found.');
     if (current.status !== 'lead') throw badRequest('Only leads have follow-up reminders.');
     const days = Math.min(90, Math.max(1, Number.parseInt(req.body?.days ?? '3', 10) || 3));
+    const team = reminderSettings(await getSettings({ fresh: true }));
+    const nextAt = nextNudgeAt({ intervalDays: days, hour: team.hour, utcOffset: team.utcOffset });
     const row = await queryOne(
       `UPDATE clients
-       SET next_follow_up_at = now() + ($2 || ' days')::interval
+       SET next_follow_up_at = $2
        WHERE id = $1 RETURNING next_follow_up_at`,
-      [current.id, String(days)]
+      [current.id, nextAt]
     );
     await logActivity({
       actorId: req.user.id,

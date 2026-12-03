@@ -25,13 +25,17 @@ const defaults = {
   reminder_interval_days: 3,
   reminder_max_nudges: 5,
   reminder_recipients: [],
-  reminders_enabled: true
+  reminders_enabled: true,
+  reminder_hour: 10, // local hour the digest should land at (0-23)
+  reminder_utc_offset: 5.5 // IST = UTC+5:30; the server clock is UTC
 };
 
 function reminderSettings(settings) {
   const raw = settings?.notifications || {};
   const interval = Number(raw.reminder_interval_days);
   const maxNudges = Number(raw.reminder_max_nudges);
+  const hour = Number(raw.reminder_hour);
+  const offset = Number(raw.reminder_utc_offset);
   const recipients = Array.isArray(raw.reminder_recipients)
     ? raw.reminder_recipients.map((value) => String(value).trim()).filter(Boolean)
     : [];
@@ -39,8 +43,57 @@ function reminderSettings(settings) {
     intervalDays: Number.isFinite(interval) && interval > 0 ? Math.floor(interval) : defaults.reminder_interval_days,
     maxNudges: Number.isFinite(maxNudges) && maxNudges > 0 ? Math.floor(maxNudges) : defaults.reminder_max_nudges,
     recipients,
-    enabled: raw.reminders_enabled !== false
+    enabled: raw.reminders_enabled !== false,
+    // Send hour in the team's local time, expressed as an hour plus an offset
+    // from UTC, so it stays correct on a UTC server.
+    hour: Number.isFinite(hour) && hour >= 0 && hour <= 23 ? Math.floor(hour) : defaults.reminder_hour,
+    utcOffset: Number.isFinite(offset) && Math.abs(offset) <= 14 ? offset : defaults.reminder_utc_offset
   };
+}
+
+/**
+ * Convert an instant in the team's local zone (hour:00, `daysAhead` days on)
+ * into a UTC Date. Local = UTC + offset, so UTC = local - offset.
+ */
+function localHourToUtc({ daysAhead, hour, utcOffset, from = new Date() }) {
+  const offsetMs = utcOffset * 3_600_000;
+  // Shift "now" into local wall-clock time, then zero it to the target hour.
+  const local = new Date(from.getTime() + offsetMs);
+  const target = new Date(Date.UTC(
+    local.getUTCFullYear(),
+    local.getUTCMonth(),
+    local.getUTCDate() + daysAhead,
+    hour,
+    0,
+    0,
+    0
+  ));
+  // Convert the chosen local wall-clock instant back to a real UTC instant.
+  return new Date(target.getTime() - offsetMs);
+}
+
+/**
+ * The next moment the digest may go out: `intervalDays` from now, but snapped
+ * to the configured local hour. If that snap lands in the past (because the
+ * sweep is running late in the day), roll forward one more day.
+ */
+function nextNudgeAt({ intervalDays, hour, utcOffset, from = new Date() }) {
+  let at = localHourToUtc({ daysAhead: intervalDays, hour, utcOffset, from });
+  if (at.getTime() <= from.getTime()) {
+    at = localHourToUtc({ daysAhead: intervalDays + 1, hour, utcOffset, from });
+  }
+  return at;
+}
+
+/**
+ * Is it currently inside the send window? The sweep runs every 10 minutes, so
+ * we allow the whole hour starting at the configured local hour. This makes the
+ * send resilient to a restarted service or a missed tick: any tick within the
+ * window still fires, and the lead is only stamped once.
+ */
+function withinSendWindow({ hour, utcOffset, from = new Date() }) {
+  const local = new Date(from.getTime() + utcOffset * 3_600_000);
+  return local.getUTCHours() === hour;
 }
 
 /** Leads whose follow-up is due and that still have nudges left. */
@@ -86,7 +139,7 @@ function leadLine(lead) {
  * Build and send one digest email to the team. Returns how many leads were
  * stamped, or 0 if nothing to do / sending failed outright.
  */
-async function sendDigest(leads, { intervalDays, maxNudges } = {}) {
+async function sendDigest(leads, { intervalDays, maxNudges, hour, utcOffset } = {}) {
   const settings = await getSettings({ fresh: true });
   const team = reminderSettings(settings);
   if (team.recipients.length === 0) return 0;
@@ -131,16 +184,18 @@ Open the CRM → Clients → Leads to record what was discussed, reschedule the 
   }
   if (accepted.length === 0) return 0;
 
-  // Stamp every lead we just reported on, advancing the clock.
+  // Stamp every lead we just reported on, advancing the clock to the next
+  // local send hour rather than "now + interval", so nudges stay at 10 AM.
+  const nextAt = nextNudgeAt({ intervalDays, hour: team.hour, utcOffset: team.utcOffset });
   for (const lead of leads) {
     const nextCount = lead.follow_up_count + 1;
     await query(
       `UPDATE clients
        SET follow_up_count = $2,
            last_follow_up_at = now(),
-           next_follow_up_at = now() + ($3 || ' days')::interval
+           next_follow_up_at = $3
        WHERE id = $1 AND status = 'lead'`,
-      [lead.id, nextCount, String(intervalDays)]
+      [lead.id, nextCount, nextAt]
     );
     await logActivity({
       clientId: lead.id,
@@ -162,12 +217,20 @@ export async function runReminderSweep() {
   const team = reminderSettings(settings);
   if (!team.enabled || team.recipients.length === 0) return { sent: 0, leads: 0 };
 
+  // Only send inside the configured local hour (default 10:00 IST). The sweep
+  // still runs every 10 min; it just stays quiet outside the window.
+  if (!withinSendWindow({ hour: team.hour, utcOffset: team.utcOffset })) {
+    return { sent: 0, leads: 0, skipped: 'outside-send-window' };
+  }
+
   const leads = await loadDueLeads(team.maxNudges);
   if (!leads.length) return { sent: 0, leads: 0 };
 
   const count = await sendDigest(leads, {
     intervalDays: team.intervalDays,
-    maxNudges: team.maxNudges
+    maxNudges: team.maxNudges,
+    hour: team.hour,
+    utcOffset: team.utcOffset
   });
   return { sent: count > 0 ? 1 : 0, leads: count };
 }
@@ -215,4 +278,4 @@ export function startReminderWorker() {
   return timer;
 }
 
-export { reminderSettings };
+export { reminderSettings, nextNudgeAt, withinSendWindow };
