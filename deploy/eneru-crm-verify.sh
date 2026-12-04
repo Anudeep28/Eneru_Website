@@ -49,13 +49,18 @@ REMOTE=$(git ls-remote origin main 2>/dev/null | cut -f1 || echo "?")
 # The GitHub REST API lags a few seconds behind a push (observed 2026-12-04:
 # ls-remote was current while /commits/main still returned the parent SHA).
 # Retry it rather than reporting a false "push failed".
-API="?"
+API=""
 for attempt in 1 2 3 4 5 6; do
+  # NOTE: no `|| echo ...` here. With `set -o pipefail`, `grep -m1` closes the
+  # pipe early, curl dies of SIGPIPE, and the pipeline returns non-zero even
+  # though the SHA parsed fine — the fallback then APPENDS "?" to the value.
   API=$(curl -fsS --max-time 10 "$GIT_REMOTE_API" 2>/dev/null \
-          | grep -m1 '"sha"' | cut -d'"' -f4 || echo "?")
+          | grep -m1 '"sha"' | cut -d'"' -f4)
+  API=${API%%$'\n'*}          # first line only
   [ "$API" = "$LOCAL" ] && break
   sleep 4
 done
+[ -n "$API" ] || API="?"
 
 echo "     local   ${LOCAL:0:12}"
 echo "     remote  ${REMOTE:0:12}"
