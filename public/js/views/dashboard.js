@@ -32,11 +32,14 @@ function greeting(name) {
 function priorityRow(item) {
   const due = { label: item.due_label, tone: item.due_tone };
   return html`
-    <a class="priority-row" href="#/clients/${item.client_id}" data-bucket="${item.bucket}">
+    <a class="priority-row" href="#/clients/${item.client_id}" data-bucket="${item.bucket}" data-client="${item.client_id}">
       <span class="priority-stripe bucket-${item.bucket}"></span>
       <span class="priority-main">
-        <span class="priority-title">${item.service_name}</span>
-        <span class="priority-sub">${item.client_name}${item.business_name ? ` · ${item.business_name}` : ''}</span>
+        <span class="priority-title">${item.business_name || item.client_name}</span>
+        <span class="priority-sub">
+          ${item.business_name ? html`<span class="priority-client">${item.client_name}</span>` : ''}
+          <span class="priority-service">${item.service_name}</span>
+        </span>
       </span>
       <span class="priority-tags">
         ${priorityBadge(item.priority)}
