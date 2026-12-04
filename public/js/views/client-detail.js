@@ -55,6 +55,14 @@ const BILLING_CYCLES = [
   { value: 'weekly', label: 'Weekly' }
 ];
 
+const BILLING_MODES = [
+  { value: 'subscription', label: 'Subscription' },
+  { value: 'usage', label: 'Pay-as-you-go' },
+  { value: 'both', label: 'Subscription + usage' }
+];
+
+const PURCHASE_MODES = ['usage', 'both'];
+
 const ACTIVITY_ICONS = [
   [/completed/i, 'check-circle'],
   [/welcome|quote|notification/i, 'send'],
@@ -90,6 +98,29 @@ function cycleLabel(value) {
   return BILLING_CYCLES.find((item) => item.value === value)?.label || value;
 }
 
+function billingModeLabel(value) {
+  return BILLING_MODES.find((item) => item.value === value)?.label || 'Subscription';
+}
+
+// One-line cost summary for a software line. A pure pay-as-you-go tool has no
+// recurring charge, so it must not render "₹0 · Monthly" — that reads as a free
+// subscription rather than usage-only billing.
+function softwareBillingSummary(item) {
+  const mode = item.billing_mode || 'subscription';
+  const parts = [];
+  if (mode === 'usage') {
+    parts.push('Pay-as-you-go');
+  } else {
+    parts.push(`${money(item.subscription_amount)} · ${cycleLabel(item.billing_cycle)}`);
+    if (mode === 'both') parts.push('+ usage');
+  }
+  if (item.purchase_count) {
+    parts.push(`${money(item.purchase_total)} across ${item.purchase_count} ${item.purchase_count === 1 ? 'purchase' : 'purchases'}`);
+  }
+  if (item.vendor_name) parts.push(item.vendor_name);
+  return parts.join(' · ');
+}
+
 function taskProgress(tasks) {
   const done = tasks.filter((task) => task.done).length;
   const percent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
@@ -113,7 +144,10 @@ function workCard(service) {
       <div class="work-head">
         <span class="work-dot ${service.status}"></span>
         <div class="work-title">
-          <h4>${service.service_name}</h4>
+          <h4>${service.short_name || service.service_name}</h4>
+          ${service.short_name
+            ? html`<p class="work-subtitle">${service.service_name}</p>`
+            : ''}
           <div class="work-tags">
             ${statusBadge(service.status)}
             ${priorityBadge(service.priority)}
@@ -171,9 +205,16 @@ function workCard(service) {
                   <div class="software-item">
                     <div class="software-item-main">
                       <strong>${item.software_name}</strong>
-                      <small>${money(item.subscription_amount)} · ${cycleLabel(item.billing_cycle)}${item.vendor_name ? ` · ${item.vendor_name}` : ''}</small>
+                      <small>
+                        ${softwareBillingSummary(item)}
+                      </small>
                     </div>
                     <div class="software-item-actions">
+                      ${item.billing_mode === 'usage' || item.billing_mode === 'both'
+                        ? html`<button class="btn btn-ghost btn-sm sw-usage-btn" type="button" data-action="software-purchases" data-id="${item.id}" data-name="${item.software_name}" title="Record usage purchases">
+                            ${icon('receipt')} Usage${item.purchase_count ? html` <span class="chip tiny-chip">${money(item.purchase_total)}</span>` : ''}
+                          </button>`
+                        : ''}
                       <button class="icon-btn sm" type="button" data-action="edit-software" data-id="${item.id}" title="Edit software">${icon('edit')}</button>
                       <button class="icon-btn sm danger" type="button" data-action="delete-software" data-id="${item.id}" title="Remove software">${icon('trash')}</button>
                     </div>
@@ -686,14 +727,18 @@ export default {
             <label for="sw-vendor">Vendor</label>
             <input class="input" id="sw-vendor" placeholder="Who do you pay?" value="${item?.vendor_name || ''}">
           </div>
-          <div class="field col-5">
+          <div class="field col-4">
+            <label for="sw-mode">How is it billed?</label>
+            <select class="select" id="sw-mode">${optionList(BILLING_MODES, item?.billing_mode || 'subscription')}</select>
+          </div>
+          <div class="field col-4" data-sw-sub-field>
             <label for="sw-amount">Subscription amount</label>
             <div class="input-affix">
               <span>₹</span>
               <input class="input" id="sw-amount" type="number" min="0" step="1" value="${item?.subscription_amount ?? ''}">
             </div>
           </div>
-          <div class="field col-4">
+          <div class="field col-4" data-sw-cycle-field>
             <label for="sw-cycle">Billing cycle</label>
             <select class="select" id="sw-cycle">${optionList(BILLING_CYCLES, item?.billing_cycle || 'monthly')}</select>
           </div>
@@ -701,6 +746,9 @@ export default {
             <label for="sw-notes">Notes</label>
             <input class="input" id="sw-notes" placeholder="Plan details, seats, renewal notes…" value="${item?.notes || ''}">
           </div>
+          <p class="field-hint col-12" data-sw-usage-hint hidden>
+            Pay-as-you-go: record each purchase from the <strong>Usage</strong> button on the software line after saving.
+          </p>
         </form>
       `;
     }
@@ -716,6 +764,19 @@ export default {
         `
       });
       modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
+
+      // Hide the recurring-cost fields for a pure pay-as-you-go tool, and say
+      // where purchases get recorded instead.
+      const syncModeFields = () => {
+        const mode = modal.element.querySelector('#sw-mode').value;
+        const usageOnly = mode === 'usage';
+        modal.element.querySelector('[data-sw-sub-field]').hidden = usageOnly;
+        modal.element.querySelector('[data-sw-cycle-field]').hidden = usageOnly;
+        modal.element.querySelector('[data-sw-usage-hint]').hidden = mode === 'subscription';
+      };
+      modal.element.querySelector('#sw-mode')?.addEventListener('change', syncModeFields);
+      syncModeFields();
+
       modal.element.querySelector('[data-save]')?.addEventListener('click', async (event) => {
         const button = event.currentTarget;
         const nameInput = modal.element.querySelector('#sw-name');
@@ -726,11 +787,15 @@ export default {
           nameInput.focus();
           return;
         }
+        const billingMode = modal.element.querySelector('#sw-mode').value;
         const payload = {
           software_name: name,
           vendor_name: modal.element.querySelector('#sw-vendor').value.trim() || null,
-          subscription_amount: Number(modal.element.querySelector('#sw-amount').value) || 0,
+          // A usage-only tool carries no recurring charge; force 0 rather than
+          // persisting a hidden stale amount.
+          subscription_amount: billingMode === 'usage' ? 0 : (Number(modal.element.querySelector('#sw-amount').value) || 0),
           billing_cycle: modal.element.querySelector('#sw-cycle').value,
+          billing_mode: billingMode,
           notes: modal.element.querySelector('#sw-notes').value.trim() || null
         };
         button.disabled = true;
@@ -837,6 +902,171 @@ export default {
         }
       });
       modal.element.querySelector('#tk-title')?.focus();
+    }
+
+    /**
+     * Usage purchases for one software line — INTERNAL COST TRACKING ONLY.
+     * Nothing here is ever rendered on the client quotation, PDF or email;
+     * the structural guarantee is that server/lib/quote-data.js has no
+     * reference to software_purchases.
+     */
+    async function openPurchasesModal({ softwareId, softwareName }) {
+      const item = data.services
+        .flatMap((service) => service.software || [])
+        .find((sw) => sw.id === softwareId);
+
+      const modal = openModal({
+        title: 'Usage purchases',
+        subtitle: softwareName || item?.software_name || 'Pay-as-you-go spend',
+        size: 'lg',
+        body: html`
+          <div class="purchases-hero" data-purchases-hero>
+            <div>
+              <span class="purchases-hero-label">Recorded spend</span>
+              <strong class="purchases-hero-total" data-purchases-total>${money(item?.purchase_total || 0)}</strong>
+            </div>
+            <p class="purchases-hero-note">Internal cost tracking only — never shown to the client.</p>
+          </div>
+          <div class="purchases-list" data-purchases-list>
+            <p class="muted small">Loading purchases…</p>
+          </div>
+          <form class="purchases-form" id="purchase-form" novalidate>
+            <div class="field">
+              <label for="pu-desc">What did you buy? <span class="required-mark">*</span></label>
+              <input class="input" id="pu-desc" maxlength="160" placeholder="e.g. 10k API credits" autocomplete="off">
+              <div class="field-error" role="alert"></div>
+            </div>
+            <div class="field">
+              <label for="pu-amount">Amount</label>
+              <div class="input-affix">
+                <span>₹</span>
+                <input class="input" id="pu-amount" type="number" min="0" step="0.01" placeholder="0.00">
+              </div>
+              <div class="field-error" role="alert"></div>
+            </div>
+            <div class="field">
+              <label for="pu-date">Date</label>
+              <input class="input" id="pu-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
+            </div>
+            <div class="field">
+              <label for="pu-notes">Notes</label>
+              <input class="input" id="pu-notes" maxlength="500" placeholder="Optional reference, invoice no.…">
+            </div>
+            <div class="purchases-form-actions">
+              <button class="btn btn-primary btn-sm" type="button" data-add-purchase>Add purchase</button>
+            </div>
+          </form>
+        `,
+        footer: html`
+          <button class="btn btn-outline" type="button" data-cancel>Done</button>
+        `
+      });
+
+      modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
+
+      const listEl = modal.element.querySelector('[data-purchases-list]');
+      const totalEl = modal.element.querySelector('[data-purchases-total]');
+      const addButton = modal.element.querySelector('[data-add-purchase]');
+
+      const paintList = (purchases, total) => {
+        totalEl.textContent = money(total || 0);
+        if (!purchases.length) {
+          listEl.innerHTML = html`<p class="purchases-empty">No purchases recorded yet. Add your first one below.</p>`.toString();
+          return;
+        }
+        listEl.innerHTML = html`
+          <ul class="purchases-rows">
+            ${purchases.map((p) => html`
+              <li class="purchase-row" data-purchase-id="${p.id}">
+                <div class="purchase-row-main">
+                  <strong>${p.description}</strong>
+                  <small>${p.purchased_at || ''}${p.notes ? ` · ${p.notes}` : ''}</small>
+                </div>
+                <span class="purchase-amount">${money(p.amount)}</span>
+                <button class="icon-btn sm danger" type="button" data-delete-purchase data-id="${p.id}" title="Delete purchase">${icon('trash')}</button>
+              </li>
+            `)}
+          </ul>
+        `.toString();
+      };
+
+      const load = async () => {
+        try {
+          const result = await api(`/purchases/by-software/${softwareId}`);
+          paintList(result.purchases || [], result.total);
+        } catch (error) {
+          listEl.innerHTML = html`<p class="callout callout-danger">${error.message}</p>`.toString();
+        }
+      };
+
+      const refreshTotals = async () => {
+        // The software row's summary + Usage chip come from the server payload,
+        // so re-read the client after a change rather than patching in place.
+        await reload();
+      };
+
+      addButton?.addEventListener('click', async () => {
+        const descInput = modal.element.querySelector('#pu-desc');
+        const amountInput = modal.element.querySelector('#pu-amount');
+        const description = descInput.value.trim();
+        if (!description) {
+          const field = descInput.closest('.field');
+          field.classList.add('has-error');
+          field.querySelector('.field-error').textContent = 'Describe the purchase.';
+          descInput.focus();
+          return;
+        }
+        addButton.disabled = true;
+        try {
+          await api('/purchases', {
+            method: 'POST',
+            body: {
+              software_id: softwareId,
+              description,
+              amount: Number(amountInput.value) || 0,
+              purchased_at: modal.element.querySelector('#pu-date').value || null,
+              notes: modal.element.querySelector('#pu-notes').value.trim() || null
+            }
+          });
+          descInput.value = '';
+          amountInput.value = '';
+          modal.element.querySelector('#pu-notes').value = '';
+          descInput.closest('.field')?.classList.remove('has-error');
+          await load();
+          await refreshTotals();
+          toast('Purchase recorded.', 'success');
+        } catch (error) {
+          toast(error.message, 'error');
+        } finally {
+          addButton.disabled = false;
+        }
+      });
+
+      // Delegated on the modal element: rows are re-painted after every add.
+      modal.element.addEventListener('click', async (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const del = target.closest('[data-delete-purchase]');
+        if (!del) return;
+        const confirmed = await confirmDialog({
+          title: 'Delete purchase?',
+          message: 'This removes the purchase from your internal cost tracking. It is not visible to the client.',
+          confirmText: 'Delete',
+          tone: 'danger'
+        });
+        if (!confirmed) return;
+        try {
+          await api(`/purchases/${del.dataset.id}`, { method: 'DELETE' });
+          await load();
+          await refreshTotals();
+          toast('Purchase deleted.', 'success');
+        } catch (error) {
+          toast(error.message, 'error');
+        }
+      });
+
+      modal.element.querySelector('#pu-desc')?.focus();
+      await load();
     }
 
     function openClientModal() {
@@ -1198,6 +1428,14 @@ export default {
           }
           case 'add-software': {
             openSoftwareModal({ serviceId: id });
+            break;
+          }
+          case 'software-purchases': {
+            // Only usage/both software renders this button, but guard anyway so
+            // a stale tab cannot open a ledger on a subscription-only line.
+            const { software } = findSoftware(id);
+            if (!software) break;
+            await openPurchasesModal({ softwareId: id, softwareName: software.software_name });
             break;
           }
           case 'edit-software': {

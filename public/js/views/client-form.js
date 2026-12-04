@@ -33,6 +33,14 @@ const BILLING_CYCLES = [
   { value: 'weekly', label: 'Weekly' }
 ];
 
+// How a software tool is billed. 'both' = a subscription that ALSO has
+// pay-as-you-go usage (e.g. a monthly plan plus extra API credits).
+const BILLING_MODES = [
+  { value: 'subscription', label: 'Subscription' },
+  { value: 'usage', label: 'Pay-as-you-go' },
+  { value: 'both', label: 'Subscription + usage' }
+];
+
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 function emptySoftware() {
@@ -41,7 +49,8 @@ function emptySoftware() {
     software_name: '',
     vendor_name: '',
     subscription_amount: '',
-    billing_cycle: 'monthly'
+    billing_cycle: 'monthly',
+    billing_mode: 'subscription'
   };
 }
 
@@ -50,6 +59,7 @@ function emptyService() {
     uid: uid(),
     service_id: null,
     service_name: '',
+    short_name: '',
     custom: false,
     service_type: 'one-time',
     priority: 'normal',
@@ -102,7 +112,7 @@ export default {
     };
 
     const softwareRow = (service, software) => html`
-      <div class="software-row" data-sw-row data-sw-uid="${software.uid}">
+      <div class="software-row" data-sw-row data-sw-uid="${software.uid}" data-sw-mode="${software.billing_mode || 'subscription'}">
         <div class="field">
           <label class="sr-only">Software</label>
           <input class="input input-sm" data-sw-field="software_name" placeholder="Software / tool e.g. Canva Pro" value="${software.software_name}">
@@ -114,7 +124,7 @@ export default {
         </div>
         <div class="field">
           <label class="sr-only">Subscription amount</label>
-          <div class="input-affix">
+          <div class="input-affix" data-sw-sub-wrap>
             <span>₹</span>
             <input class="input input-sm" data-sw-field="subscription_amount" type="number" min="0" step="1" placeholder="Subscription" value="${software.subscription_amount}">
           </div>
@@ -122,6 +132,11 @@ export default {
         <div class="field">
           <select class="select input-sm" data-sw-field="billing_cycle" aria-label="Billing cycle">
             ${BILLING_CYCLES.map((cycle) => html`<option value="${cycle.value}" ${software.billing_cycle === cycle.value ? 'selected' : ''}>${cycle.label}</option>`)}
+          </select>
+        </div>
+        <div class="field">
+          <select class="select input-sm" data-sw-field="billing_mode" aria-label="Billing mode">
+            ${BILLING_MODES.map((mode) => html`<option value="${mode.value}" ${(software.billing_mode || 'subscription') === mode.value ? 'selected' : ''}>${mode.label}</option>`)}
           </select>
         </div>
         <button class="icon-btn sm danger" type="button" data-remove-software title="Remove software">${icon('trash')}</button>
@@ -159,6 +174,11 @@ export default {
             <select class="select" data-field="service_type">
               ${SERVICE_TYPES.map((type) => html`<option value="${type.value}" ${service.service_type === type.value ? 'selected' : ''}>${type.label}</option>`)}
             </select>
+          </div>
+          <div class="field col-3">
+            <label>Short name <span class="field-hint">(optional)</span></label>
+            <input class="input" data-field="short_name" maxlength="40" placeholder="e.g. Web App" value="${service.short_name || ''}">
+            <p class="field-hint">Shown on the dashboard so similar services stay distinguishable.</p>
           </div>
           <div class="field col-3">
             <label>Due date <span class="required-mark">*</span></label>
@@ -536,6 +556,30 @@ export default {
       }
     });
 
+    // Billing-mode change: a pure pay-as-you-go tool has no fixed subscription,
+    // so hide the amount + cycle fields rather than letting a stale figure sit
+    // there looking like a recurring charge.
+    page.addEventListener('change', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.dataset.swField !== 'billing_mode') return;
+      const row = target.closest('[data-sw-row]');
+      const card = target.closest('[data-service-card]');
+      if (!row || !card) return;
+      const service = services.find((item) => item.uid === card.dataset.serviceUid);
+      if (!service) return;
+      const software = service.software.find((item) => item.uid === row.dataset.swUid);
+      if (!software) return;
+
+      software.billing_mode = target.value;
+      // Visibility is driven by the row's data-sw-mode attribute in app.css —
+      // toggling `hidden` on the inputs would collapse the grid cell and shift
+      // the billing-mode select out of its column.
+      row.dataset.swMode = target.value;
+      if (target.value === 'usage') software.subscription_amount = '';
+      markDirty();
+    });
+
     page.addEventListener('click', (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -600,6 +644,7 @@ export default {
       return services.map((service) => ({
         service_id: service.service_id,
         service_name: String(service.service_name || '').trim(),
+        short_name: String(service.short_name || '').trim() || null,
         service_type: service.service_type,
         priority: service.priority,
         status: 'open',
@@ -614,7 +659,8 @@ export default {
             software_name: String(software.software_name).trim(),
             vendor_name: String(software.vendor_name || '').trim() || null,
             subscription_amount: Number(software.subscription_amount) || 0,
-            billing_cycle: software.billing_cycle
+            billing_cycle: software.billing_cycle,
+            billing_mode: software.billing_mode || 'subscription'
           }))
       }));
     }

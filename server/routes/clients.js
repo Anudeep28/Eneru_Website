@@ -11,6 +11,8 @@ import {
   serviceUpdateSchema,
   softwareInputSchema,
   softwareUpdateSchema,
+  purchaseInputSchema,
+  purchaseUpdateSchema,
   taskInputSchema,
   taskUpdateSchema
 } from '../lib/validation.js';
@@ -26,8 +28,9 @@ const clientsRouter = express.Router();
 const servicesRouter = express.Router();
 const softwareRouter = express.Router();
 const tasksRouter = express.Router();
+const purchasesRouter = express.Router();
 
-for (const router of [clientsRouter, servicesRouter, softwareRouter, tasksRouter]) {
+for (const router of [clientsRouter, servicesRouter, softwareRouter, tasksRouter, purchasesRouter]) {
   router.use(requireAuth);
 }
 
@@ -36,6 +39,7 @@ const SERVICE_COLUMNS = `
   cs.client_id,
   cs.service_id,
   cs.service_name,
+  cs.short_name,
   cs.status,
   cs.priority,
   cs.service_type,
@@ -58,7 +62,14 @@ const SERVICE_COLUMNS = `
       'vendor_name', w.vendor_name,
       'subscription_amount', w.subscription_amount::float8,
       'billing_cycle', w.billing_cycle,
-      'notes', w.notes
+      'billing_mode', w.billing_mode,
+      'notes', w.notes,
+      'purchase_total', COALESCE((
+        SELECT SUM(p.amount)::float8 FROM software_purchases p WHERE p.software_id = w.id
+      ), 0),
+      'purchase_count', COALESCE((
+        SELECT COUNT(*) FROM software_purchases p WHERE p.software_id = w.id
+      ), 0)
     ) ORDER BY w.created_at)
     FROM work_software w WHERE w.client_service_id = cs.id
   ), '[]'::json) AS software`;
@@ -773,6 +784,7 @@ async function applyServiceUpdate(req, serviceId, patch, { activityAction } = {}
   for (const field of [
     'service_id',
     'service_name',
+    'short_name',
     'service_type',
     'priority',
     'due_date',
@@ -904,9 +916,9 @@ servicesRouter.post(
     );
     if (!work) throw notFound('That work item could not be found.');
     const row = await queryOne(
-      `INSERT INTO work_software (client_service_id, software_name, vendor_name, subscription_amount, billing_cycle, notes)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [work.id, data.software_name, data.vendor_name, data.subscription_amount, data.billing_cycle, data.notes]
+      `INSERT INTO work_software (client_service_id, software_name, vendor_name, subscription_amount, billing_cycle, billing_mode, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [work.id, data.software_name, data.vendor_name, data.subscription_amount, data.billing_cycle, data.billing_mode, data.notes]
     );
     await logActivity({
       actorId: req.user.id,
@@ -933,7 +945,7 @@ softwareRouter.patch(
     if (!current) throw notFound('That software entry could not be found.');
     const sets = [];
     const params = [];
-    for (const field of ['software_name', 'vendor_name', 'subscription_amount', 'billing_cycle', 'notes']) {
+    for (const field of ['software_name', 'vendor_name', 'subscription_amount', 'billing_cycle', 'billing_mode', 'notes']) {
       if (data[field] !== undefined) {
         params.push(data[field]);
         sets.push(`${field} = $${params.length}`);
@@ -1112,14 +1124,15 @@ async function loadTask(taskId) {
 async function insertService(runner, clientId, service, sortOrder) {
   const { rows } = await runner(
     `INSERT INTO client_services
-       (client_id, service_id, service_name, status, priority, service_type, due_date, start_date,
+       (client_id, service_id, service_name, short_name, status, priority, service_type, due_date, start_date,
         vendor_name, outsourced_amount, my_amount, notes, sort_order)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING id`,
     [
       clientId,
       service.service_id ?? null,
       service.service_name,
+      service.short_name ?? null,
       service.status || 'open',
       service.priority || 'normal',
       service.service_type || 'one-time',
@@ -1135,14 +1148,15 @@ async function insertService(runner, clientId, service, sortOrder) {
   const serviceId = rows[0].id;
   for (const item of service.software || []) {
     await runner(
-      `INSERT INTO work_software (client_service_id, software_name, vendor_name, subscription_amount, billing_cycle, notes)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO work_software (client_service_id, software_name, vendor_name, subscription_amount, billing_cycle, billing_mode, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [
         serviceId,
         item.software_name,
         item.vendor_name ?? null,
         item.subscription_amount ?? 0,
         item.billing_cycle || 'monthly',
+        item.billing_mode || 'subscription',
         item.notes ?? null
       ]
     );
@@ -1150,5 +1164,140 @@ async function insertService(runner, clientId, service, sortOrder) {
   return serviceId;
 }
 
-export { servicesRouter, softwareRouter, tasksRouter };
+/* ------------------------------------------------------------------ */
+/* Usage purchases — INTERNAL COST TRACKING ONLY                       */
+/*                                                                     */
+/* These never appear on the client quotation, PDF or any email.       */
+/* server/lib/quote-data.js must contain no reference to               */
+/* software_purchases; that is the structural guarantee (same rule as  */
+/* service_tasks). Do not add them to quote or notify templates.       */
+/* ------------------------------------------------------------------ */
+
+purchasesRouter.post(
+  '/',
+  asyncRoute(async (req, res) => {
+    const data = parse(purchaseInputSchema, req.body);
+    // Resolve client through the join — never trust a client id from the body.
+    const software = await queryOne(
+      `SELECT w.id, w.software_name, cs.id AS client_service_id, cs.client_id, cs.service_name,
+              c.name AS client_name
+       FROM work_software w
+       JOIN client_services cs ON cs.id = w.client_service_id
+       JOIN clients c ON c.id = cs.client_id
+       WHERE w.id = $1`,
+      [data.software_id]
+    );
+    if (!software) throw notFound('That software entry could not be found.');
+
+    const row = await queryOne(
+      `INSERT INTO software_purchases (software_id, description, amount, purchased_at, notes)
+       VALUES ($1, $2, $3, COALESCE($4::date, CURRENT_DATE), $5) RETURNING *`,
+      [software.id, data.description, data.amount, data.purchased_at ?? null, data.notes]
+    );
+    await logActivity({
+      actorId: req.user.id,
+      clientId: software.client_id,
+      entityType: 'software_purchase',
+      entityId: row.id,
+      action: 'purchase.added',
+      message: `Recorded usage purchase ${row.description} (${row.amount}) for ${software.software_name} on ${software.service_name} (${software.client_name}).`
+    });
+    res.status(201).json({ purchase: row, message: 'Purchase recorded.' });
+  })
+);
+
+purchasesRouter.patch(
+  '/:id',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const data = parse(purchaseUpdateSchema, req.body);
+    const current = await queryOne(
+      `SELECT p.*, w.software_name, cs.client_id, cs.service_name, c.name AS client_name
+       FROM software_purchases p
+       JOIN work_software w ON w.id = p.software_id
+       JOIN client_services cs ON cs.id = w.client_service_id
+       JOIN clients c ON c.id = cs.client_id
+       WHERE p.id = $1`,
+      [req.params.id]
+    );
+    if (!current) throw notFound('That purchase could not be found.');
+
+    const sets = [];
+    const params = [];
+    for (const field of ['description', 'amount', 'purchased_at', 'notes']) {
+      if (data[field] !== undefined) {
+        params.push(data[field]);
+        sets.push(`${field} = $${params.length}`);
+      }
+    }
+    if (sets.length === 0) throw badRequest('There is nothing to update.');
+    params.push(current.id);
+    const row = await queryOne(
+      `UPDATE software_purchases SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
+      params
+    );
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.client_id,
+      entityType: 'software_purchase',
+      entityId: current.id,
+      action: 'purchase.updated',
+      message: `Updated usage purchase ${current.description} for ${current.software_name}.`
+    });
+    res.json({ purchase: row, message: 'Purchase updated.' });
+  })
+);
+
+purchasesRouter.delete(
+  '/:id',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const current = await queryOne(
+      `SELECT p.*, w.software_name, cs.client_id
+       FROM software_purchases p
+       JOIN work_software w ON w.id = p.software_id
+       JOIN client_services cs ON cs.id = w.client_service_id
+       WHERE p.id = $1`,
+      [req.params.id]
+    );
+    if (!current) throw notFound('That purchase could not be found.');
+    await query('DELETE FROM software_purchases WHERE id = $1', [current.id]);
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.client_id,
+      entityType: 'software_purchase',
+      entityId: current.id,
+      action: 'purchase.deleted',
+      message: `Deleted usage purchase ${current.description} for ${current.software_name}.`
+    });
+    res.json({ deleted: true });
+  })
+);
+
+// List purchases for one software line, newest first.
+purchasesRouter.get(
+  '/by-software/:softwareId',
+  asyncRoute(async (req, res) => {
+    const software = await queryOne(
+      `SELECT w.id, w.software_name, cs.client_id, cs.service_name
+       FROM work_software w
+       JOIN client_services cs ON cs.id = w.client_service_id
+       WHERE w.id = $1`,
+      [req.params.softwareId]
+    );
+    if (!software) throw notFound('That software entry could not be found.');
+    const { rows } = await query(
+      `SELECT id, software_id, description, amount::float8 AS amount,
+              to_char(purchased_at, 'YYYY-MM-DD') AS purchased_at, notes, created_at
+       FROM software_purchases
+       WHERE software_id = $1
+       ORDER BY purchased_at DESC, created_at DESC`,
+      [software.id]
+    );
+    const total = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    res.json({ purchases: rows, total, count: rows.length });
+  })
+);
+
+export { servicesRouter, softwareRouter, tasksRouter, purchasesRouter };
 export default clientsRouter;

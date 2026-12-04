@@ -58,7 +58,7 @@ router.get(
           LIMIT 6
         `),
         query(`
-          SELECT cs.id, cs.service_name, cs.status, cs.priority, cs.service_type,
+          SELECT cs.id, cs.service_name, cs.short_name, cs.status, cs.priority, cs.service_type,
                  to_char(cs.due_date, 'YYYY-MM-DD') AS due_date,
                  cs.vendor_name,
                  cs.outsourced_amount::float8 AS outsourced_amount,

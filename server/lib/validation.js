@@ -41,6 +41,7 @@ const serviceType = z.enum(['one-time', 'daily', 'weekly', 'short-term', 'long-t
 const serviceStatus = z.enum(['open', 'in_progress', 'completed', 'cancelled']);
 const priority = z.enum(['low', 'normal', 'high', 'urgent']);
 const billingCycle = z.enum(['weekly', 'monthly', 'quarterly', 'yearly', 'one-time']);
+const billingMode = z.enum(['subscription', 'usage', 'both']);
 
 export const phoneField = text(25, 'Mobile number is required.').refine(
   (value) => value.replace(/\D/g, '').length >= 6,
@@ -53,7 +54,25 @@ export const softwareInputSchema = z.object({
   vendor_name: optionalText(160),
   subscription_amount: amount.default(0),
   billing_cycle: billingCycle.default('monthly'),
+  billing_mode: billingMode.default('subscription'),
   notes: optionalText(1000)
+});
+
+// Ad-hoc usage purchase against a software line. INTERNAL COST TRACKING ONLY —
+// never rendered on the client quotation, PDF or any email.
+export const purchaseInputSchema = z.object({
+  software_id: z.string().uuid('Pick the software this purchase belongs to.'),
+  description: text(160, 'Describe the purchase.').min(1, 'Describe the purchase.'),
+  amount: amount.default(0),
+  purchased_at: dateField,
+  notes: optionalText(500)
+});
+
+export const purchaseUpdateSchema = z.object({
+  description: text(160, 'Describe the purchase.').min(1, 'Describe the purchase.').optional(),
+  amount: amount.optional(),
+  purchased_at: dateField.optional(),
+  notes: optionalText(500)
 });
 
 export const taskInputSchema = z.object({
@@ -73,6 +92,7 @@ export const serviceInputSchema = z.object({
   id: z.string().uuid().optional(),
   service_id: z.union([z.string().uuid(), z.null(), z.undefined()]).transform((v) => v ?? null),
   service_name: text(120, 'Service name is required.').min(1, 'Service name is required.'),
+  short_name: optionalText(40),
   service_type: serviceType.default('one-time'),
   status: serviceStatus.default('open'),
   priority: priority.default('normal'),
@@ -150,6 +170,7 @@ export const softwareUpdateSchema = z.object({
   vendor_name: optionalText(160).optional(),
   subscription_amount: amount.optional(),
   billing_cycle: billingCycle.optional(),
+  billing_mode: billingMode.optional(),
   notes: optionalText(1000).optional()
 });
 

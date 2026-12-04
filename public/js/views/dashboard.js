@@ -38,7 +38,7 @@ function priorityRow(item) {
         <span class="priority-title">${item.business_name || item.client_name}</span>
         <span class="priority-sub">
           ${item.business_name ? html`<span class="priority-client">${item.client_name}</span>` : ''}
-          <span class="priority-service">${item.service_name}</span>
+          <span class="priority-service">${item.short_name || item.service_name}</span>
         </span>
       </span>
       <span class="priority-tags">

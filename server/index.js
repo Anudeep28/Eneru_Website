@@ -10,7 +10,7 @@ import { startNotificationWorker } from './lib/notify.js';
 import { startReminderWorker } from './lib/reminders.js';
 import { deleteExpiredSessions } from './lib/auth.js';
 import authRoutes from './routes/auth.js';
-import clientRoutes, { servicesRouter, softwareRouter, tasksRouter } from './routes/clients.js';
+import clientRoutes, { servicesRouter, softwareRouter, tasksRouter, purchasesRouter } from './routes/clients.js';
 import catalogRoutes from './routes/catalog.js';
 import dashboardRoutes from './routes/dashboard.js';
 import usageRoutes from './routes/usage.js';
@@ -108,6 +108,7 @@ export function createApp() {
   app.use('/api/services', servicesRouter);
   app.use('/api/software', softwareRouter);
   app.use('/api/tasks', tasksRouter);
+  app.use('/api/purchases', purchasesRouter);
   app.use('/api/catalog', catalogRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/usage', usageRoutes);
