@@ -33,6 +33,23 @@ APP_URL="${APP_URL:-https://www.eneruopc.in}"
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
+# --- 0. self-heal ownership ------------------------------------------------
+# Step 5 of an OLDER version of this script chowned the whole repo to the
+# service user, which made `.git` unwritable for anudeep. The failure then
+# shows up HERE, at step 1/2, on the NEXT run — i.e. at a point where step 5's
+# repair is unreachable. So repair proactively: if `.git` is not owned by
+# REPO_UID, put it back before touching git. Cheap (a stat) when healthy.
+GIT_OWNER=$(stat -c '%u' "$APP_DIR/.git" 2>/dev/null || echo "?")
+if [ "$GIT_OWNER" != "$REPO_UID" ]; then
+  echo "NOTE: .git owned by uid $GIT_OWNER, expected $REPO_UID — repairing before pull."
+  sudo -n /usr/bin/docker run --rm -v "$APP_DIR:/w" alpine sh -c "
+    chown $REPO_UID:$REPO_GID /w
+    chown -R $REPO_UID:$REPO_GID /w/.git
+    chown $REPO_UID:$APP_GID /w/.env 2>/dev/null || true
+    chmod 640 /w/.env 2>/dev/null || true
+  " || die "could not repair .git ownership — is docker available?"
+fi
+
 say "1/7  checking working tree"
 cd "$APP_DIR"
 if [ -n "$(git status --porcelain)" ]; then
