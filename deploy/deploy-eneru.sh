@@ -92,6 +92,7 @@ say "5/7  claim ownership of new files"
 # that lets anudeep edit it without sudo. Scope the recursive chown to
 # node_modules (the only tree npm ci writes as APP_UID) and restore the rest.
 sudo -n /usr/bin/docker run --rm -v "$APP_DIR:/w" alpine sh -c "
+  chown $REPO_UID:$REPO_GID /w
   chown -R $APP_UID:$APP_GID /w/node_modules
   chown -R $REPO_UID:$REPO_GID /w/.git /w/public /w/server /w/docs /w/deploy /w/scripts
   chown $REPO_UID:$REPO_GID /w/*.* /w/.[!.]* 2>/dev/null || true
