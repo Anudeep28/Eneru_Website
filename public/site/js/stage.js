@@ -2996,7 +2996,7 @@
     // composition so the hero core sits in the upper-right, not under the
     // heading / buttons.
     var narrow = window.innerWidth < 760;
-    var fov = narrow ? 52 : 42;
+    var fov = narrow ? 49 : 40;
     if (narrow) {
       var pull = lerp(MOB_PULL[i0], MOB_PULL[i1], f);
       var aspect = window.innerWidth / Math.max(1, window.innerHeight);

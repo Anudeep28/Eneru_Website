@@ -146,7 +146,7 @@ code { font-family: var(--mono); }
   height: 100%;
   z-index: 0;
   touch-action: pan-y;
-  opacity: 1;
+  opacity: 0.8;
   transition: opacity 1.2s var(--ease);
 }
 
@@ -1777,7 +1777,7 @@ dialog[open] { animation: dialogIn 0.32s var(--ease) both; }
   .chapter--entry .chapter__inner { grid-template-columns: 1fr; }
   /* The hero's transformer is a backdrop on small screens: keep the copy the
      clear foreground instead of letting bright plates run through the text. */
-  body[data-room='0'] .stage { opacity: 0.42; }
+  body[data-room='0'] .stage { opacity: 0.34; }
   .chapter__inner { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .plate { justify-self: start; width: min(100%, 400px); }
   .chapter--entry { padding-top: 118px; }
