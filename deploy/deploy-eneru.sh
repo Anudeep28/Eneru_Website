@@ -24,6 +24,10 @@ APP_DIR=/opt/eneru-crm
 SERVICE=eneru-crm
 APP_UID=994
 APP_GID=977
+# The repo itself (incl. .git) must be owned by the human who runs git.
+# If this drifts to APP_UID, the next `git pull` dies on FETCH_HEAD.
+REPO_UID=1000
+REPO_GID=1000
 APP_URL="${APP_URL:-https://www.eneruopc.in}"
 
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -81,8 +85,19 @@ sudo -n /usr/bin/docker run --rm \
   node:22-alpine npm ci --omit=dev
 
 say "5/7  claim ownership of new files"
-sudo -n /usr/bin/docker run --rm -v "$APP_DIR:/w" alpine \
-  chown -R "$APP_UID:$APP_GID" /w
+# `.git` must stay owned by anudeep (REPO_UID) or the NEXT run's `git pull`
+# fails with ".git/FETCH_HEAD: Permission denied". A blanket
+# `chown -R $APP_UID:$APP_GID $APP_DIR` did exactly that twice, and also left
+# .env owned by eneru — which breaks the documented `anudeep:eneru 640` state
+# that lets anudeep edit it without sudo. Scope the recursive chown to
+# node_modules (the only tree npm ci writes as APP_UID) and restore the rest.
+sudo -n /usr/bin/docker run --rm -v "$APP_DIR:/w" alpine sh -c "
+  chown -R $APP_UID:$APP_GID /w/node_modules
+  chown -R $REPO_UID:$REPO_GID /w/.git /w/public /w/server /w/docs /w/deploy /w/scripts
+  chown $REPO_UID:$REPO_GID /w/*.* /w/.[!.]* 2>/dev/null || true
+  chown $REPO_UID:$APP_GID /w/.env 2>/dev/null || true
+  chmod 640 /w/.env 2>/dev/null || true
+"
 
 say "6/7  apply migrations (idempotent, never deletes data)"
 sudo -n /usr/bin/docker run --rm --network host \
@@ -93,6 +108,21 @@ sudo -n /usr/bin/docker run --rm --network host \
   }
 
 say "7/7  restart + verify"
+# Guard the invariant that broke two deploys: .git and .env must not be owned
+# by the service user, or the next `git pull` dies on FETCH_HEAD and the
+# service can no longer read its config after an edit.
+OWNER_GIT=$(stat -c '%u' "$APP_DIR/.git" 2>/dev/null || echo "?")
+OWNER_ENV=$(stat -c '%u:%g %a' "$APP_DIR/.env" 2>/dev/null || echo "?")
+if [ "$OWNER_GIT" != "$REPO_UID" ]; then
+  die ".git owned by uid $OWNER_GIT, expected $REPO_UID — next git pull would fail.
+Fix: sudo -n docker run --rm -v $APP_DIR:/w alpine chown -R $REPO_UID:$REPO_GID /w/.git"
+fi
+echo "ownership: .git uid=$OWNER_GIT ok,  .env=$OWNER_ENV"
+if [ "$OWNER_ENV" != "$REPO_UID:$APP_GID 640" ]; then
+  echo "WARNING: .env is '$OWNER_ENV', expected '$REPO_UID:$APP_GID 640' — the service" >&2
+  echo "         user must be able to read it. Fix before restarting." >&2
+fi
+
 sudo -n /usr/bin/systemctl restart "$SERVICE"
 sleep 4
 sudo -n /usr/bin/systemctl is-active "$SERVICE"
