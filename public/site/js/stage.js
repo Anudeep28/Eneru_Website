@@ -3,10 +3,10 @@
    One persistent Three.js world, seven rooms along a corridor of camera
    positions on -Z:
 
-     0  Arrival       the Neural Core
+     0  Arrival       a transformer stack, tokens arriving and leaving
      1  The Model     12 past projects, 2 unseen ones, a model that can overfit
      2  Capabilities  one crystal, six facets
-     3  Sectors       six holographic windows in a loose arc
+     3  Sectors       a deep field of digital rain
      4  Stack         eight orbiting technology chips
      5  Process       a pipeline receding into depth
      6  Contact       the portal
@@ -817,146 +817,629 @@
      6 · Room builders
   ------------------------------------------------------------------------ */
 
-  /* --- 6.0 Arrival · the Neural Core ----------------------------------- */
+  /* --- 6.0 Arrival · the transformer ----------------------------------- */
+  // A lit transformer instrument: three glass plates and a thin output bar
+  // with luminous cyan→violet→amber edges, a data spine on the right with
+  // travelling pulses, token capsules with short trails, and five arcs.
+  // Tokens arrive from the lower left, queue at the input row, rise through
+  // the plates changing colour, and leave the top as the next token.
+  // Every motion is a function of a fractional cycle, so the loop has no seam.
+  var TOKEN_GLYPHS = ['e', 't', 'a', 's', '0', '3', '7', '9'];
+
+  function arrivalTokenTexture(glyph) {
+    return texture(128, 128, function (ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+
+      // soft halo around the capsule
+      var halo = ctx.createRadialGradient(w / 2, 52, 3, w / 2, 52, 62);
+      halo.addColorStop(0, 'rgba(255,255,255,0.22)');
+      halo.addColorStop(0.38, 'rgba(255,255,255,0.1)');
+      halo.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, w, h);
+
+      // short vertical trail below the capsule
+      var tail = ctx.createLinearGradient(0, 84, 0, 126);
+      tail.addColorStop(0, 'rgba(255,255,255,0.5)');
+      tail.addColorStop(0.55, 'rgba(255,255,255,0.16)');
+      tail.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = tail;
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 82);
+      ctx.lineTo(w / 2, 124);
+      ctx.stroke();
+
+      // capsule body and luminous rim
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      roundRect(ctx, 23, 23, 82, 64, 18);
+      ctx.fill();
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,255,255,0.95)';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(255,255,255,0.98)';
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, 23, 23, 82, 64, 18);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1.2;
+      roundRect(ctx, 29, 29, 70, 52, 14);
+      ctx.stroke();
+
+      // token glyph
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,255,255,0.9)';
+      ctx.shadowBlur = 9;
+      ctx.fillStyle = 'rgba(255,255,255,1)';
+      ctx.font = '600 44px ' + MONO;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(glyph, w / 2, 56);
+      ctx.restore();
+    });
+  }
+
+  function arrivalPlateTexture(label, kind, index, css) {
+    var thin = kind === 'output';
+    return texture(512, thin ? 80 : 160, function (ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+
+      // faint glass tint; the dark fill behind this supplies the body
+      ctx.fillStyle = hexToRgba(css, 0.05);
+      roundRect(ctx, 2, 2, w - 4, h - 4, 12);
+      ctx.fill();
+
+      // quiet colour grid
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = hexToRgba(css, 0.1);
+      for (var gx = 24; gx < w - 10; gx += 20) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 12);
+        ctx.lineTo(gx, h - 12);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = hexToRgba(css, 0.06);
+      for (var gy = 22; gy < h - 10; gy += 20) {
+        ctx.beginPath();
+        ctx.moveTo(12, gy);
+        ctx.lineTo(w - 12, gy);
+        ctx.stroke();
+      }
+
+      // sub-block art, right of the label column
+      if (kind === 'attention') {
+        for (var head = 0; head < 4; head++) {
+          var hx = 182 + head * 78;
+          ctx.strokeStyle = hexToRgba(css, 0.5);
+          ctx.lineWidth = 1.6;
+          roundRect(ctx, hx, 48, 66, 74, 9);
+          ctx.stroke();
+          for (var dot = 0; dot < 3; dot++) {
+            ctx.fillStyle = 'rgba(255,255,255,' + (0.55 - dot * 0.12) + ')';
+            ctx.beginPath();
+            ctx.arc(hx + 16 + dot * 17, 68, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = hexToRgba(css, 0.22);
+          ctx.beginPath();
+          ctx.moveTo(hx + 10, 100);
+          ctx.lineTo(hx + 56, 84);
+          ctx.moveTo(hx + 10, 108);
+          ctx.lineTo(hx + 56, 100);
+          ctx.stroke();
+        }
+      } else if (kind === 'mlp') {
+        for (var bar = 0; bar < 4; bar++) {
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.14 + bar * 0.07) + ')';
+          ctx.fillRect(182, 54 + bar * 18, 306, 7);
+        }
+        ctx.strokeStyle = hexToRgba(css, 0.4);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(182, 130);
+        ctx.lineTo(488, 130);
+        ctx.stroke();
+      } else if (kind === 'output') {
+        // output projection row with an exit arrow
+        for (var oc = 0; oc < 8; oc++) {
+          ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + oc * 0.04) + ')';
+          ctx.lineWidth = 1.4;
+          roundRect(ctx, 182 + oc * 36, 24, 26, 32, 5);
+          ctx.stroke();
+          ctx.fillStyle = hexToRgba(css, 0.55);
+          ctx.fillRect(190 + oc * 36, 38, 10, 2.4);
+        }
+        ctx.strokeStyle = hexToRgba(css, 0.75);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(478, 40);
+        ctx.lineTo(496, 40);
+        ctx.moveTo(489, 32);
+        ctx.lineTo(497, 40);
+        ctx.lineTo(489, 48);
+        ctx.stroke();
+      } else {
+        for (var cell = 0; cell < 8; cell++) {
+          ctx.strokeStyle = hexToRgba(css, 0.28 + cell * 0.025);
+          ctx.lineWidth = 1.4;
+          roundRect(ctx, 182 + cell * 39, 54, 31, 66, 6);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.34)';
+          ctx.fillRect(190 + cell * 39, 84, 15, 2.4);
+        }
+      }
+
+      // luminous edge
+      ctx.save();
+      ctx.shadowColor = hexToRgba(css, 0.85);
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = hexToRgba(css, 0.95);
+      ctx.lineWidth = 3.2;
+      roundRect(ctx, 4, 4, w - 8, h - 8, 10);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = hexToRgba(css, 0.3);
+      ctx.lineWidth = 1;
+      roundRect(ctx, 10, 10, w - 20, h - 20, 7);
+      ctx.stroke();
+
+      // left edge column: index + bright label
+      ctx.fillStyle = hexToRgba(css, 0.95);
+      ctx.fillRect(16, thin ? 14 : 26, 3, thin ? h - 28 : h - 52);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 ' + (thin ? 13 : 17) + 'px ' + MONO;
+      ctx.fillStyle = hexToRgba(css, 0.95);
+      ctx.fillText('0' + (index + 1), thin ? 27 : 30, thin ? 20 : 47);
+      ctx.save();
+      ctx.shadowColor = hexToRgba(css, 0.7);
+      ctx.shadowBlur = 8;
+      var labelFont = '600 ' + (thin ? 26 : 27) + 'px ' + MONO;
+      ctx.font = labelFont;
+      ctx.fillStyle = 'rgba(242,247,255,0.97)';
+      ctx.fillText(label, thin ? 27 : 30, thin ? 50 : 86);
+      ctx.restore();
+      ctx.font = labelFont;
+      ctx.fillStyle = hexToRgba(css, 0.7);
+      ctx.fillRect(thin ? 27 : 30, thin ? 66 : 104,
+        Math.min(thin ? 112 : 150, ctx.measureText(label).width), thin ? 2 : 2.4);
+    });
+  }
+
+  function arrivalSpineTexture(ticks) {
+    return texture(64, 1024, function (ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      var line = ctx.createLinearGradient(0, h, 0, 0);
+      line.addColorStop(0, 'rgba(125,233,255,0.98)');
+      line.addColorStop(0.5, 'rgba(179,155,255,0.9)');
+      line.addColorStop(1, 'rgba(245,176,67,0.98)');
+      ctx.save();
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(150,200,255,0.85)';
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 14);
+      ctx.lineTo(w / 2, h - 14);
+      ctx.stroke();
+      ctx.restore();
+
+      // ticks where the plates meet the spine
+      for (var i = 0; i < ticks.length; i++) {
+        var ty = Math.round(ticks[i] * (h - 1));
+        ctx.fillStyle = 'rgba(242,247,255,0.95)';
+        ctx.fillRect(w / 2 - 13, ty - 1.5, 26, 3);
+        ctx.fillStyle = 'rgba(242,247,255,0.45)';
+        ctx.fillRect(w / 2 - 19, ty - 5.5, 3, 11);
+      }
+      // end caps
+      ctx.fillStyle = 'rgba(242,247,255,0.9)';
+      ctx.fillRect(w / 2 - 9, 16, 18, 3);
+      ctx.fillRect(w / 2 - 9, h - 19, 18, 3);
+    });
+  }
+
   function buildArrival() {
     var g = new T.Group();
-    var rnd = seeded(11);
     var mobile = isMobile();
+    var rnd = seeded(11);
 
-    g.add((function () {
-      var s = glowSprite(C.violet, 15, 0.18);
-      s.position.set(3.1, 3.1, -7.5);
-      return s;
-    })());
-    g.add((function () {
-      var s = glowSprite(C.cyan, 8, 0.12);
-      s.position.set(3.1, 3.1, -5.2);
-      return s;
-    })());
+    var rig = new T.Group();
+    // Subject band: ~x 51..90% and y 12..79% of a 1440×900 frame. The hero
+    // copy stops at ~50%; the chapter rail starts at ~93%.
+    rig.position.set(4.74, 3.40, -4.0);
+    rig.rotation.y = -0.32;
+    rig.scale.setScalar(mobile ? 1.12 : 1.5);
+    g.add(rig);
 
-    var core = new T.Group();
-    core.position.set(3.1, 3.1, -3.8);
-    g.add(core);
+    // -- ambient depth (kept from the old core) --------------------------
+    var backViolet = glowSprite(C.violet, 9.5, 0.14);
+    backViolet.position.set(-2.2, 0.5, -3.0);
+    backViolet.renderOrder = 1;
+    rig.add(backViolet);
 
-    var latticeGeo = new T.IcosahedronGeometry(1.75, 1);
-    var lattice = new T.LineSegments(
-      new T.EdgesGeometry(latticeGeo),
-      new T.LineBasicMaterial({ color: C.cyanSoft, transparent: true, opacity: 0.42, depthWrite: false })
-    );
-    core.add(lattice);
+    var backCyan = glowSprite(C.cyan, 5.5, 0.12);
+    backCyan.position.set(0.8, 0.2, -1.9);
+    backCyan.renderOrder = 1;
+    rig.add(backCyan);
 
-    var shell = new T.Mesh(
-      new T.IcosahedronGeometry(2.35, 0),
-      new T.MeshBasicMaterial({
-        color: C.violet, wireframe: true, transparent: true, opacity: 0.16, depthWrite: false
-      })
-    );
-    core.add(shell);
-
-    // glowing nodes on the lattice vertices
-    var verts = uniqueVertices(latticeGeo);
-    var nodePos = new Float32Array(verts.length * 3);
-    for (var v = 0; v < verts.length; v++) {
-      nodePos[v * 3] = verts[v].x;
-      nodePos[v * 3 + 1] = verts[v].y;
-      nodePos[v * 3 + 2] = verts[v].z;
-    }
-    var nodeGeo = new T.BufferGeometry();
-    nodeGeo.setAttribute('position', new T.BufferAttribute(nodePos, 3));
-    core.add(new T.Points(nodeGeo, pointsMaterial(0.16, 0.95)));
-
-    for (var h = 0; h < verts.length; h += 7) {
-      var halo = glowSprite(h % 14 === 0 ? C.violet : C.cyan, 0.95, 0.32);
-      halo.position.copy(verts[h]);
-      core.add(halo);
-    }
-
-    // inner particle cloud
-    var cloudCount = mobile ? 130 : 320;
-    var cloudGeo = new T.BufferGeometry();
-    cloudGeo.setAttribute('position', new T.BufferAttribute(cloudPositions(cloudCount, 1.45, rnd), 3));
-    var cloudMat = pointsMaterial(0.045, 0.55);
-    cloudMat.color = new T.Color(C.violetSoft);
-    var cloud = new T.Points(cloudGeo, cloudMat);
-    cloud.renderOrder = 2;
-    core.add(cloud);
-
-    // sparse motes drifting around the core
-    var moteCount = mobile ? 60 : 150;
+    var moteCount = mobile ? 70 : 150;
     var moteGeo = new T.BufferGeometry();
-    moteGeo.setAttribute('position', new T.BufferAttribute(cloudPositions(moteCount, 5.4, rnd), 3));
-    var moteMat = pointsMaterial(0.055, 0.4);
+    moteGeo.setAttribute('position', new T.BufferAttribute(cloudPositions(moteCount, 3.8, rnd), 3));
+    var moteMat = pointsMaterial(0.05, 0.32);
     moteMat.color = new T.Color(C.cyanSoft);
     var motes = new T.Points(moteGeo, moteMat);
-    core.add(motes);
+    motes.renderOrder = 5;
+    rig.add(motes);
 
-    // orbital rings
-    var rings = [];
-    var ringCfg = [
-      { r: 2.25, tube: 0.008, color: C.cyan, op: 0.38, rot: [1.62, 0.2, 0.1], spin: [0.05, 0.03, 0] },
-      { r: 2.95, tube: 0.009, color: C.violet, op: 0.34, rot: [1.15, -0.35, 0.4], spin: [0.03, -0.04, 0] },
-      { r: 3.6, tube: 0.01, color: C.cyanSoft, op: 0.2, rot: [0.45, 0.5, -0.2], spin: [-0.02, 0.02, 0.01] }
+    // -- three glass plates plus a thin output bar ------------------------
+    var SLAB_W = 4.6;
+    var SLAB_T = 0.18;
+    var SLAB_CFG = [
+      { label: 'INPUT', kind: 'input', h: 1.3, y: -1.7, z: 0.85, x: 0.08, yaw: 0.05, edge: C.cyanSoft, css: '#7de9ff', phase: 0.0, thin: false },
+      { label: 'ATTENTION', kind: 'attention', h: 1.36, y: 0.05, z: 0.0, x: -0.12, yaw: 0.0, edge: C.violetSoft, css: '#b39bff', phase: 1.7, thin: false },
+      { label: 'MLP', kind: 'mlp', h: 1.3, y: 1.8, z: -0.75, x: 0.08, yaw: -0.05, edge: C.signal, css: '#f5b043', phase: 3.1, thin: false },
+      { label: 'OUTPUT', kind: 'output', h: 0.44, y: 2.7, z: -1.05, x: 0.06, yaw: -0.09, edge: C.signal, css: '#f5b043', phase: 4.2, thin: true }
     ];
-    ringCfg.forEach(function (cfg) {
-      var ring = new T.Mesh(
-        new T.TorusGeometry(cfg.r, cfg.tube, 6, mobile ? 72 : 150),
-        new T.MeshBasicMaterial({
-          color: cfg.color, transparent: true, opacity: cfg.op, depthWrite: false
-        })
+    var slabs = [];
+    for (var si = 0; si < SLAB_CFG.length; si++) {
+      var def = SLAB_CFG[si];
+      var slabH = def.h;
+      var slabT = def.thin ? 0.12 : SLAB_T;
+      var boxGeo = new T.BoxGeometry(SLAB_W, slabH, slabT);
+      var gridGeo = new T.PlaneGeometry(SLAB_W * 0.99, slabH * 0.94);
+      var slabRoot = new T.Group();
+      slabRoot.position.set(def.x, def.y, def.z);
+      slabRoot.rotation.set(-0.06, def.yaw, 0);
+      rig.add(slabRoot);
+
+      var fillMat = new T.MeshBasicMaterial({
+        color: 0x050b16,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false
+      });
+      var fill = new T.Mesh(boxGeo, fillMat);
+      fill.renderOrder = 1;
+      slabRoot.add(fill);
+
+      var edges = edgeLines(boxGeo, def.edge, 0.7);
+      edges.renderOrder = 2;
+      slabRoot.add(edges);
+
+      var gridMat = new T.MeshBasicMaterial({
+        map: arrivalPlateTexture(def.label, def.kind, si, def.css),
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        side: T.DoubleSide
+      });
+      var grid = new T.Mesh(gridGeo, gridMat);
+      grid.position.z = slabT / 2 + 0.006;
+      grid.renderOrder = 2;
+      slabRoot.add(grid);
+
+      slabs.push({
+        gridMat: gridMat,
+        edgeMat: edges.material,
+        fillMat: fillMat,
+        phase: def.phase
+      });
+    }
+
+    // -- input row: lane ticks and a cool pool of light --------------------
+    var QUEUE_Y = -2.35;
+    var QUEUE_Z = 1.18;
+    var laneCount = mobile ? 6 : 8;
+    var laneX = [];
+    for (var li = 0; li < laneCount; li++) {
+      laneX.push(-1.85 + (3.7 * li) / (laneCount - 1));
+    }
+    var rowPoints = [
+      new T.Vector3(-2.24, QUEUE_Y - 0.3, QUEUE_Z - 0.16),
+      new T.Vector3(2.24, QUEUE_Y - 0.3, QUEUE_Z - 0.16)
+    ];
+    for (var ti = 0; ti < laneX.length; ti++) {
+      rowPoints.push(
+        new T.Vector3(laneX[ti], QUEUE_Y - 0.3, QUEUE_Z - 0.16),
+        new T.Vector3(laneX[ti], QUEUE_Y - 0.19, QUEUE_Z - 0.16)
       );
-      ring.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
-      core.add(ring);
-      rings.push({ mesh: ring, spin: cfg.spin });
+    }
+    var rowGeo = new T.BufferGeometry().setFromPoints(rowPoints);
+    var rowMat = new T.LineBasicMaterial({
+      color: C.cyanSoft, transparent: true, opacity: 0.34, depthWrite: false
     });
+    var row = new T.LineSegments(rowGeo, rowMat);
+    row.renderOrder = 2;
+    rig.add(row);
 
-    // the one warm accent: an amber arc + its end spark
-    var arcStart = 0;
-    var arcLength = Math.PI * 0.34;
-    var arc = new T.Mesh(
-      new T.TorusGeometry(2.6, 0.018, 4, 24, arcLength),
-      new T.MeshBasicMaterial({ color: C.signal, transparent: true, opacity: 0.8, depthWrite: false })
-    );
-    arc.rotation.set(1.4, 0.8, 0.4);
-    core.add(arc);
-    var endSpark = glowSprite(C.signal, 0.55, 0.75);
-    endSpark.position.set(
-      Math.cos(arcStart + arcLength) * 2.6,
-      Math.sin(arcStart + arcLength) * 2.6,
-      0
-    );
-    arc.add(endSpark);
+    var pool = glowSprite(C.cyan, 3.0, 0.14);
+    pool.position.set(0, QUEUE_Y + 0.05, QUEUE_Z + 0.05);
+    pool.renderOrder = 1;
+    rig.add(pool);
 
-    var heart = glowSprite(C.cyanSoft, 1.1, 0.5);
-    core.add(heart);
+    // -- data spine on the right with travelling pulses -------------------
+    var SPINE_X = 2.52;
+    var SPINE_BOTTOM = -2.55;
+    var SPINE_TOP = 2.9;
+    var spineTicks = [];
+    for (var st = 0; st < SLAB_CFG.length; st++) {
+      spineTicks.push((SPINE_TOP - SLAB_CFG[st].y) / (SPINE_TOP - SPINE_BOTTOM));
+    }
+    var spineMat = new T.MeshBasicMaterial({
+      map: arrivalSpineTexture(spineTicks),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      side: T.DoubleSide
+    });
+    var spine = new T.Mesh(new T.PlaneGeometry(0.16, SPINE_TOP - SPINE_BOTTOM), spineMat);
+    spine.position.set(SPINE_X, (SPINE_TOP + SPINE_BOTTOM) / 2, -0.95);
+    spine.renderOrder = 2;
+    rig.add(spine);
 
-    // light
-    var cyanLight = new T.PointLight(C.cyan, 2.6, 17, 2);
-    cyanLight.position.set(3.1, 3.4, -2.2);
+    var spinePulses = [];
+    var pulseCount = 4;
+    for (var pi = 0; pi < pulseCount; pi++) {
+      var pulseSprite = glowSprite(C.cyanSoft, 0.28, 0.85);
+      pulseSprite.position.set(SPINE_X, SPINE_BOTTOM, -0.89);
+      pulseSprite.renderOrder = 3;
+      rig.add(pulseSprite);
+      spinePulses.push({ sprite: pulseSprite, u: pi / pulseCount });
+    }
+
+    // -- tokens -----------------------------------------------------------
+    var ARRIVE = 0.22;
+    var QUEUE_END = 0.37;
+    var RISE_END = 0.90;
+    var OUT_Y = 2.95;
+    var OUT_Z = -0.68;
+    var CYCLE = 0.06;                     // cycles per second: a token every ~2s
+    var TOKEN_SIZE = 0.66;
+    var tokens = [];
+    for (var i = 0; i < laneCount; i++) {
+      var glyph = TOKEN_GLYPHS[i % TOKEN_GLYPHS.length];
+      var tokenMat = new T.SpriteMaterial({
+        map: arrivalTokenTexture(glyph),
+        color: C.cyanSoft,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: T.AdditiveBlending
+      });
+      var tokenSprite = new T.Sprite(tokenMat);
+      tokenSprite.renderOrder = 4;
+      tokenSprite.scale.setScalar(TOKEN_SIZE);
+      rig.add(tokenSprite);
+      tokens.push({
+        sprite: tokenSprite,
+        mat: tokenMat,
+        lane: laneX[i],
+        offset: i / laneCount,
+        seed: rnd() * Math.PI * 2,
+        p0: new T.Vector3(
+          laneX[i] - 0.75 - (i % 3) * 0.2,
+          QUEUE_Y - 1.4 - (i % 2) * 0.26,
+          1.8
+        ),
+        p1: new T.Vector3(laneX[i] - 0.8, QUEUE_Y - 0.76, 1.28)
+      });
+    }
+
+    // -- attention arcs: luminous ribbons token to token ------------------
+    var arcPairs = laneCount === 8
+      ? [[0, 2], [1, 3], [2, 5], [3, 6], [4, 7]]
+      : [[0, 2], [1, 3], [2, 4], [3, 5], [1, 4]];
+    var arcs = [];
+    var arcTmpB = new T.Vector3();
+    var arcTmpN = new T.Vector3();
+    for (var ai = 0; ai < arcPairs.length; ai++) {
+      var ax1 = laneX[arcPairs[ai][0]];
+      var ax2 = laneX[arcPairs[ai][1]];
+      var arcY = SLAB_CFG[1].y - 0.14;
+      var lift = 0.44 + (ai % 3) * 0.11;
+      var arcCurve = new T.QuadraticBezierCurve3(
+        new T.Vector3(ax1, arcY, 0.34),
+        new T.Vector3((ax1 + ax2) / 2, arcY + lift, 0.8),
+        new T.Vector3(ax2, arcY, 0.34)
+      );
+      var pts = arcCurve.getPoints(30);
+      var arcPos = new Float32Array(pts.length * 6);
+      var arcIndex = [];
+      var half = 0.02;
+      for (var p = 0; p < pts.length; p++) {
+        var p0 = pts[p];
+        arcTmpB.subVectors(pts[Math.min(p + 1, pts.length - 1)], pts[Math.max(p - 1, 0)]).normalize();
+        arcTmpN.set(arcTmpB.y, -arcTmpB.x, 0);
+        if (arcTmpN.lengthSq() < 1e-8) arcTmpN.set(0, 1, 0);
+        arcTmpN.normalize();
+        arcPos[p * 6] = p0.x + arcTmpN.x * half;
+        arcPos[p * 6 + 1] = p0.y + arcTmpN.y * half;
+        arcPos[p * 6 + 2] = p0.z;
+        arcPos[p * 6 + 3] = p0.x - arcTmpN.x * half;
+        arcPos[p * 6 + 4] = p0.y - arcTmpN.y * half;
+        arcPos[p * 6 + 5] = p0.z;
+        if (p < pts.length - 1) {
+          var base = p * 2;
+          arcIndex.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+        }
+      }
+      var arcGeo = new T.BufferGeometry();
+      arcGeo.setAttribute('position', new T.BufferAttribute(arcPos, 3));
+      arcGeo.setIndex(arcIndex);
+      var arcMat = new T.MeshBasicMaterial({
+        color: ai % 2 ? C.violetSoft : C.cyanSoft,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        side: T.DoubleSide
+      });
+      var arc = new T.Mesh(arcGeo, arcMat);
+      arc.renderOrder = 3;
+      rig.add(arc);
+      arcs.push({ mat: arcMat, phase: ai * 0.9 });
+    }
+
+    // token-position nodes on the attention plate
+    var nodePoints = [];
+    for (var ni = 0; ni < laneX.length; ni++) {
+      nodePoints.push(laneX[ni], SLAB_CFG[1].y - 0.14, 0.4);
+    }
+    var nodeGeo = new T.BufferGeometry();
+    nodeGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(nodePoints), 3));
+    var nodeMat = pointsMaterial(0.11, 0.6);
+    nodeMat.color = new T.Color(0xd9f2ff);
+    var nodes = new T.Points(nodeGeo, nodeMat);
+    nodes.renderOrder = 3;
+    rig.add(nodes);
+
+    // -- token state machine ----------------------------------------------
+    var colorQueue = new T.Color(C.cyanSoft);
+    var colorAttention = new T.Color(C.violetSoft);
+    var colorMlp = new T.Color(C.signal);
+    var colorOut = new T.Color(C.bone);
+    var tokenColor = new T.Color();
+    var pulseColor = new T.Color();
+    var pulseA = new T.Color(C.cyanSoft);
+    var pulseB = new T.Color(C.violetSoft);
+    var pulseC = new T.Color(C.signal);
+
+    function stageColor(e) {
+      tokenColor.copy(colorQueue);
+      tokenColor.lerp(colorAttention, smoothstep(0.1, 0.49, e));
+      tokenColor.lerp(colorMlp, smoothstep(0.49, 0.82, e));
+      tokenColor.lerp(colorOut, smoothstep(0.82, 1.0, e));
+      return tokenColor;
+    }
+
+    function poseToken(tok, u, t, reduced) {
+      var pos = tok.sprite.position;
+      var opacity = 0.95;
+      var scale = 1;
+      var e = 0;
+
+      if (u < ARRIVE) {
+        var k = smooth(u / ARRIVE);
+        var om = 1 - k;
+        pos.x = om * om * tok.p0.x + 2 * om * k * tok.p1.x + k * k * tok.lane;
+        pos.y = om * om * tok.p0.y + 2 * om * k * tok.p1.y + k * k * QUEUE_Y;
+        pos.z = om * om * tok.p0.z + 2 * om * k * tok.p1.z + k * k * QUEUE_Z;
+        opacity = 0.24 + 0.72 * smoothstep(0.08, 0.62, u / ARRIVE);
+      } else if (u < QUEUE_END) {
+        pos.x = tok.lane;
+        pos.y = QUEUE_Y + (reduced ? 0 : Math.sin(t * 1.15 + tok.seed) * 0.022);
+        pos.z = QUEUE_Z;
+        opacity = 0.95;
+      } else if (u < RISE_END) {
+        var kr = (u - QUEUE_END) / (RISE_END - QUEUE_END);
+        e = smooth(kr);
+        pos.x = tok.lane + (reduced ? 0 : Math.sin(e * Math.PI * 2 + tok.seed) * 0.035);
+        pos.y = QUEUE_Y + (OUT_Y - QUEUE_Y) * e;
+        pos.z = QUEUE_Z + (OUT_Z - QUEUE_Z) * e;
+        opacity = 0.95;
+      } else {
+        var kOut = (u - RISE_END) / (1 - RISE_END);
+        pos.x = tok.lane + kOut * 0.46;
+        pos.y = OUT_Y + kOut * 0.75;
+        pos.z = OUT_Z + kOut * 0.24;
+        opacity = 0.98 * Math.pow(1 - kOut, 1.7);
+        scale = 1 + 0.24 * kOut;
+        e = 1;
+      }
+
+      if (e > 0) stageColor(e);
+      else tokenColor.copy(colorQueue);
+
+      if (!reduced && e > 0.02 && e < 0.99) {
+        var flash = Math.max(0, 1 - Math.abs(e - 0.49) / 0.07);
+        flash = Math.max(flash, Math.max(0, 1 - Math.abs(e - 0.82) / 0.07));
+        opacity = Math.min(1, opacity + flash * 0.05);
+        scale *= 1 + flash * 0.18;
+      }
+
+      tok.mat.opacity = opacity;
+      tok.mat.color.copy(tokenColor);
+      tok.sprite.scale.setScalar(TOKEN_SIZE * scale);
+      tok.sprite.visible = opacity > 0.02;
+    }
+
+    // one clean still: four tokens queued, others caught along the stack
+    var STILL = laneCount === 8
+      ? [0.245, 0.52, 0.275, 0.68, 0.31, 0.84, 0.345, 0.91]
+      : [0.245, 0.53, 0.29, 0.70, 0.335, 0.91];
+    var STILL_PULSES = [0.18, 0.42, 0.66, 0.9];
+
+    // light: unchanged in spirit — a cool key and a violet rim for the stack
+    var cyanLight = new T.PointLight(C.cyan, 2.4, 18, 2);
+    cyanLight.position.set(5.2, 3.6, -1.6);
     g.add(cyanLight);
-    var violetLight = new T.PointLight(C.violet, 1.5, 20, 2);
-    violetLight.position.set(0.4, 4.8, 3.0);
+    var violetLight = new T.PointLight(C.violet, 1.3, 18, 2);
+    violetLight.position.set(2.6, 4.6, 1.2);
     g.add(violetLight);
 
     return {
       group: g,
       hoverables: [],
       update: function (dt, t) {
-        core.rotation.y = t * 0.08;
-        core.rotation.x = Math.sin(t * 0.17) * 0.06;
-        lattice.rotation.y = t * 0.04;
-        lattice.rotation.z = Math.sin(t * 0.11) * 0.08;
-        shell.rotation.y = -t * 0.035;
-        shell.rotation.x = Math.sin(t * 0.13) * 0.12;
-        cloud.rotation.y = -t * 0.07;
-        cloud.rotation.z = Math.sin(t * 0.19) * 0.06;
-        motes.rotation.y = t * 0.03;
-        for (var i = 0; i < rings.length; i++) {
-          rings[i].mesh.rotation.x += dt * rings[i].spin[0];
-          rings[i].mesh.rotation.y += dt * rings[i].spin[1];
-          rings[i].mesh.rotation.z += dt * rings[i].spin[2];
+        if (REDUCED) {
+          for (var s = 0; s < tokens.length; s++) poseToken(tokens[s], STILL[s], 0, true);
+          for (var a = 0; a < arcs.length; a++) arcs[a].mat.opacity = 0.3 + (a % 3) * 0.07;
+          for (var b = 0; b < slabs.length; b++) {
+            slabs[b].gridMat.opacity = 0.95;
+            slabs[b].edgeMat.opacity = 0.7;
+          }
+          nodeMat.opacity = 0.55;
+          for (var q = 0; q < spinePulses.length; q++) {
+            var sp = spinePulses[q];
+            var spu = STILL_PULSES[q];
+            sp.sprite.position.y = lerp(SPINE_BOTTOM, SPINE_TOP, spu);
+            sp.sprite.material.opacity = 0.55;
+            sp.sprite.material.color.copy(pulseA).lerp(pulseB, spu * 2);
+          }
+          spineMat.opacity = 0.85;
+          rig.rotation.set(0, -0.32, 0);
+          return;
         }
-        arc.rotation.z = 0.4 + t * 0.1;
-        heart.material.opacity = 0.4 + Math.sin(t * 0.7) * 0.1;
+
+        for (var i = 0; i < tokens.length; i++) {
+          var u = (t * CYCLE + tokens[i].offset) % 1;
+          if (u < 0) u += 1;
+          poseToken(tokens[i], u, t, false);
+        }
+        for (var j = 0; j < arcs.length; j++) {
+          var pulse = 0.5 + 0.5 * Math.sin(t * 0.85 - arcs[j].phase);
+          arcs[j].mat.opacity = 0.16 + 0.72 * pulse * pulse * pulse;
+        }
+        nodeMat.opacity = 0.4 + Math.sin(t * 0.85 + 0.4) * 0.14;
+        for (var k = 0; k < slabs.length; k++) {
+          slabs[k].gridMat.opacity = 0.9 + Math.sin(t * 0.5 + slabs[k].phase) * 0.06;
+          slabs[k].edgeMat.opacity = 0.58 + Math.sin(t * 0.42 + slabs[k].phase) * 0.08;
+        }
+
+        // pulses climb the data spine INPUT → OUTPUT
+        for (var m = 0; m < spinePulses.length; m++) {
+          var pSprite = spinePulses[m];
+          var pu = (t * 0.24 + m / spinePulses.length) % 1;
+          if (pu < 0) pu += 1;
+          pSprite.sprite.position.y = lerp(SPINE_BOTTOM, SPINE_TOP, pu);
+          pSprite.sprite.material.opacity = 0.2 + 0.7 * Math.sin(pu * Math.PI);
+          pulseColor.copy(pulseA).lerp(pulseB, smoothstep(0, 0.5, pu)).lerp(pulseC, smoothstep(0.5, 1, pu));
+          pSprite.sprite.material.color.copy(pulseColor);
+        }
+
+        rowMat.opacity = 0.28 + Math.sin(t * 0.7) * 0.06;
+        spineMat.opacity = 0.78 + Math.sin(t * 0.6) * 0.08;
+        motes.rotation.y = t * 0.025;
+
+        // a very slow sway keeps the stack reading as an object, not a card
+        rig.rotation.y = -0.32 + Math.sin(t * 0.11) * 0.022;
+        rig.rotation.x = Math.sin(t * 0.07 + 0.6) * 0.012;
       }
     };
   }
@@ -1542,172 +2025,125 @@
     };
   }
 
-  /* --- 6.3 Sectors · six holographic windows in a loose arc ------------- */
-  // Six large, thin panes suspended at different depths and angles: an
-  // architectural arc, not the old pylons. Each shows a faint mini-interface
-  // and a small label plate; one soft light band and slow dust sit behind.
-  var SECTOR_PANE = {
-    support: 'chat',
-    sales: 'chart',
-    documents: 'document',
-    knowledge: 'search',
-    content: 'code',
-    product: 'dashboard'
-  };
-  var SECTOR_PANE_ORDER = ['chat', 'chart', 'document', 'search', 'code', 'dashboard'];
+  /* --- 6.3 Sectors · the digital rain ----------------------------------- */
+  // The six holographic windows are gone. In their place: a deep field of
+  // falling glyph columns with real parallax, plus six anchored single-glyph
+  // streams — one per use-case id — that focusSector() can lift and brighten.
+  // Nothing here is pickable any more, so hoverables stays empty.
+  var RAIN_KANA = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ';
+  var RAIN_LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var RAIN_DIGITS = '0123456789';
+  var RAIN_FONT = '"Cascadia Mono", Consolas, ui-monospace, monospace';
 
-  function drawPaneUI(ctx, kind, x, y, w, h, ink, frame) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // etched window chrome
-    ctx.strokeStyle = frame;
-    ctx.lineWidth = 2;
-    roundRect(ctx, 0, 0, w, h, 16);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, 40);
-    ctx.lineTo(w, 40);
-    ctx.stroke();
-    ctx.fillStyle = frame;
-    for (var d = 0; d < 3; d++) {
-      ctx.beginPath();
-      ctx.arc(20 + d * 15, 21, 3.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // corner registers
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2;
-    var reg = 18;
-    [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]].forEach(function (c) {
-      ctx.beginPath();
-      ctx.moveTo(c[0] + c[2] * reg, c[1]);
-      ctx.lineTo(c[0], c[1]);
-      ctx.lineTo(c[0], c[1] + c[3] * reg);
-      ctx.stroke();
-    });
-
-    var bx = 28, by = 58, bw = w - 56, bh = h - 82;
-    ctx.strokeStyle = ink;
-    ctx.fillStyle = ink;
-    ctx.lineWidth = 2.4;
-
-    if (kind === 'chat') {
-      // a support thread
-      roundRect(ctx, bx, by, bw * 0.6, 30, 10);
-      ctx.stroke();
-      roundRect(ctx, bx + bw * 0.28, by + 44, bw * 0.68, 30, 10);
-      ctx.stroke();
-      roundRect(ctx, bx, by + 88, bw * 0.46, 26, 9);
-      ctx.stroke();
-      for (var c2 = 0; c2 < 3; c2++) {
-        ctx.beginPath();
-        ctx.arc(bx + bw * 0.28 + 18 + c2 * 13, by + 59, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (kind === 'chart') {
-      // a sales bar chart
-      var baseY = by + bh;
-      ctx.beginPath();
-      ctx.moveTo(bx, baseY);
-      ctx.lineTo(bx + bw, baseY);
-      ctx.stroke();
-      var bars = [0.26, 0.46, 0.34, 0.66, 0.5, 0.82];
-      var slot = bw / bars.length;
-      for (var b = 0; b < bars.length; b++) {
-        ctx.globalAlpha = 0.5 + b * 0.07;
-        ctx.fillRect(
-          bx + slot * b + slot * 0.22,
-          baseY - bars[b] * bh * 0.8,
-          slot * 0.5,
-          bars[b] * bh * 0.8
-        );
-      }
-      ctx.globalAlpha = 1;
-    } else if (kind === 'document') {
-      // a page with lines and a seal
-      roundRect(ctx, bx + 8, by, bw * 0.66, bh, 8);
-      ctx.stroke();
-      for (var l = 0; l < 6; l++) {
-        ctx.beginPath();
-        ctx.moveTo(bx + 26, by + 22 + l * 21);
-        ctx.lineTo(bx + 26 + (bw * 0.66 - 38) * (l === 5 ? 0.6 : 0.95), by + 22 + l * 21);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.arc(bx + bw * 0.86, by + bh - 24, 12, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (kind === 'search') {
-      // a magnifier over rows
-      for (var r = 0; r < 4; r++) {
-        roundRect(ctx, bx, by + r * 34, bw * 0.7, 22, 8);
-        ctx.stroke();
-      }
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(bx + bw * 0.68, by + bh * 0.52, 33, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(bx + bw * 0.68 + 24, by + bh * 0.52 + 24);
-      ctx.lineTo(bx + bw * 0.68 + 52, by + bh * 0.52 + 52);
-      ctx.stroke();
-      ctx.lineWidth = 2.4;
-    } else if (kind === 'code') {
-      // a code / editor pane
-      ctx.beginPath();
-      ctx.moveTo(bx + 2, by);
-      ctx.lineTo(bx + 2, by + bh);
-      ctx.stroke();
-      for (var cl = 0; cl < 6; cl++) {
-        ctx.globalAlpha = 0.55 + (cl % 2) * 0.22;
-        ctx.fillRect(
-          bx + 12 + (cl % 3) * 18,
-          by + 10 + cl * 21,
-          bw * (0.26 + ((cl * 37) % 52) / 100),
-          8
-        );
-      }
-      ctx.globalAlpha = 1;
-    } else {
-      // a dashboard grid with sparklines
-      var gx = 2, gy = 2;
-      ctx.lineWidth = 2.2;
-      for (var gi = 0; gi < gx * gy; gi++) {
-        var cw = (bw - 10) / gx;
-        var chh = (bh - 10) / gy;
-        var gpx = bx + (gi % gx) * (cw + 10);
-        var gpy = by + Math.floor(gi / gx) * (chh + 10);
-        roundRect(ctx, gpx, gpy, cw, chh, 8);
-        ctx.stroke();
-        ctx.beginPath();
-        var sx = gpx + 10;
-        var sy = gpy + chh * 0.7;
-        ctx.moveTo(sx, sy);
-        for (var sv = 1; sv <= 6; sv++) {
-          ctx.lineTo(
-            sx + (cw - 20) * (sv / 6),
-            gpy + chh * 0.7 - (0.1 + ((gi * 7 + sv * 13) % 40) / 100) * chh * 0.55
-          );
-        }
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
+  function rainChar(rnd) {
+    var r = rnd();
+    if (r < 0.48) return RAIN_KANA.charAt(Math.floor(rnd() * RAIN_KANA.length));
+    if (r < 0.85) return RAIN_LATIN.charAt(Math.floor(rnd() * RAIN_LATIN.length));
+    return RAIN_DIGITS.charAt(Math.floor(rnd() * RAIN_DIGITS.length));
   }
 
-  function sectorPaneTexture(sector, index) {
-    var tone = itemColor(sector, index);
-    var kind = SECTOR_PANE[sector && sector.id] || SECTOR_PANE_ORDER[index % SECTOR_PANE_ORDER.length];
-    return texture(512, 320, function (ctx, w, h) {
+  // One curtain tile: columns of glyphs with a bright head and a fading tail,
+  // drawn once to a canvas, then scrolled by texture offset. The column
+  // pattern wraps modulo the tile, so tiling has no visible seam. The alpha
+  // fades asymmetrically at the canvas edges: wide and sparse over the left
+  // third (where the copy sits), gentler near the chapter rail on the right.
+  function rainCurtainTexture(seedNum, canvasW, mobile) {
+    var rnd = seeded(seedNum);
+    return texture(canvasW, 1024, function (ctx, w, h) {
       ctx.clearRect(0, 0, w, h);
-      ctx.save();
-      ctx.shadowColor = hexToRgba(tone, 0.7);
-      ctx.shadowBlur = 10;
-      drawPaneUI(ctx, kind, 16, 16, w - 32, h - 32, hexToRgba(tone, 0.5), hexToRgba(tone, 0.22));
-      ctx.restore();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var CELL = 16;
+      var cols = Math.floor(w / CELL);
+      var rows = Math.floor(h / CELL);
+      var leftFrac = mobile ? 0.34 : 0.30;
+      var rightFrac = mobile ? 0.10 : 0.03;
+      for (var c = 0; c < cols; c++) {
+        var across = c / (cols - 1);
+        var fadeL = smooth(Math.min(1, across / leftFrac));
+        var fadeR = smooth(Math.min(1, (1 - across) / rightFrac));
+        var edgeFade = Math.min(fadeL, fadeR);
+        if (edgeFade < 0.04) continue;
+        var leftBand = smooth(Math.min(1, across / 0.36));
+        // dimmer and sparser over the left band so the stat row stays calm
+        if (rnd() < 0.12 + (1 - leftBand) * 0.44) continue;
+        var colAlpha = (0.45 + rnd() * 0.55) *
+          (0.32 + 0.68 * edgeFade) *
+          (0.62 + 0.38 * leftBand);
+        var head = Math.floor(rnd() * rows);
+        var len = 10 + Math.floor(rnd() * (rows * 0.72));
+        var cx = c * CELL + CELL / 2;
+        var dim = (mobile ? 0.9 : 0.75) + rnd() * 0.25;
+        for (var j = 0; j < len; j++) {
+          var row = (head - j + rows * 4) % rows;
+          var gy = row * CELL + CELL / 2;
+          var fall = 1 - j / len;
+          var alpha = colAlpha * (0.05 + 0.95 * Math.pow(fall, 1.8)) * dim;
+          if (j === 0) {
+            ctx.font = '600 ' + (CELL + 1) + 'px ' + RAIN_FONT;
+            ctx.fillStyle = 'rgba(214,255,232,' + Math.min(1, alpha + 0.25) + ')';
+            ctx.shadowColor = 'rgba(57,255,156,0.85)';
+            ctx.shadowBlur = 6;
+          } else {
+            ctx.font = '600 ' + (CELL - 2) + 'px ' + RAIN_FONT;
+            ctx.fillStyle = 'rgba(57,255,156,' + alpha + ')';
+            ctx.shadowBlur = 0;
+          }
+          ctx.fillText(rainChar(rnd), cx, gy);
+        }
+        ctx.shadowBlur = 0;
+      }
+    }, { repeat: [1, 2] });
+  }
+
+  // The six anchored streams: a brighter, single-column strip.
+  function rainStreamTexture(seedNum) {
+    var rnd = seeded(seedNum);
+    return texture(32, 1024, function (ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var CELL = 16;
+      var rows = Math.floor(h / CELL);
+      var head = Math.floor(rnd() * rows);
+      var len = 26 + Math.floor(rnd() * 30);
+      for (var j = 0; j < len; j++) {
+        var row = (head - j + rows * 4) % rows;
+        var gy = row * CELL + CELL / 2;
+        var fall = 1 - j / len;
+        var alpha = 0.07 + 0.93 * Math.pow(fall, 1.5);
+        if (j === 0) {
+          ctx.font = '600 17px ' + RAIN_FONT;
+          ctx.fillStyle = 'rgba(224,255,238,' + alpha + ')';
+          ctx.shadowColor = 'rgba(57,255,156,0.9)';
+          ctx.shadowBlur = 6;
+        } else {
+          ctx.font = '600 15px ' + RAIN_FONT;
+          ctx.fillStyle = 'rgba(57,255,156,' + alpha * 0.85 + ')';
+          ctx.shadowBlur = 0;
+        }
+        ctx.fillText(rainChar(rnd), w / 2, gy);
+      }
+    }, { repeat: [1, 2] });
+  }
+
+  function rainLabelTexture(sector, index) {
+    var id = (sector && sector.id) ? sector.id : ('sector-' + (index + 1));
+    var text = id.toUpperCase();
+    return texture(256, 64, function (ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 19px ' + MONO;
+      var width = ctx.measureText(text).width;
+      ctx.fillStyle = 'rgba(57,255,156,0.95)';
+      ctx.beginPath();
+      ctx.arc(10, 31, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(233,238,252,0.92)';
+      ctx.fillText(text, 23, 30);
+      ctx.fillStyle = 'rgba(57,255,156,0.35)';
+      ctx.fillRect(23, 43, Math.min(200, width), 1.5);
     });
   }
 
@@ -1715,213 +2151,197 @@
     var g = new T.Group();
     var mobile = isMobile();
     var rnd = seeded(89);
-    var items = [];
-    var hoverables = [];
-    var count = 6;
-    var PANE_W = 1.85;
-    var PANE_H = 1.15;
-    // Six panes in a floating 3×2 wall: wide enough to read, staggered in
-    // depth so they do not overlap into clutter. Kept right of the copy
-    // column and inside x = 54%..86% of a 16:9 frame.
-    var XS = [3.30, 5.00, 6.70, 3.75, 5.45, 7.15];
-    var YS = [2.62, 2.78, 2.60, 3.82, 3.96, 3.80];
-    var ZS = [-4.6, -5.4, -4.8, -6.2, -7.1, -6.4];
+    var TILE = 20;                          // world units of one vertical tile
+    var canvasW = mobile ? 320 : 416;
+    var wallW = canvasW / 51.2;             // keeps the glyph cells roughly square
+    var wallGeo = new T.PlaneGeometry(wallW, 40);
 
-    var paneShape = roundedRectShape(PANE_W, PANE_H, 0.12);
-    var paneGeo = new T.ShapeGeometry(paneShape, 12);
-    var outlineGeo = new T.BufferGeometry().setFromPoints(
-      paneShape.getPoints(28).map(function (p) {
-        return new T.Vector3(p.x, p.y, 0);
-      })
-    );
-    var uiGeo = new T.PlaneGeometry(PANE_W * 0.97, PANE_H * 0.97);
-
-    for (var i = 0; i < count; i++) {
-      var sector = sectorsData[i] || null;
-      var tone = itemColor(sector, i);
-      var px = XS[i];
-      var pz = ZS[i];
-      var yaw = Math.atan2(0.1 - px, 13.6 - pz) + (rnd() - 0.5) * 0.09;
-
-      var root = new T.Group();
-      root.position.set(px, YS[i], pz);
-      root.rotation.y = yaw;
-      root.rotation.z = (i - 2.5) * 0.012;
-      g.add(root);
-
-      var glassMat = new T.MeshPhysicalMaterial({
-        color: C.voidHigh,
-        emissive: tone,
-        emissiveIntensity: 0.1,
-        metalness: 0.38,
-        roughness: 0.3,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.3,
+    // Deeper layers scroll slower and darker: that reads as distance.
+    var layerCfg = mobile ? [
+      { x: 5.80, y: 3.60, z: -2.9, speed: 2.00, opacity: 0.95, tint: 0xffffff, seed: 401 },
+      { x: 6.05, y: 3.70, z: -4.6, speed: 1.25, opacity: 0.68, tint: 0xcfeaff, seed: 402 }
+    ] : [
+      { x: 4.25, y: 3.60, z: -2.7, speed: 2.15, opacity: 0.84, tint: 0xffffff, seed: 401 },
+      { x: 4.55, y: 3.70, z: -4.3, speed: 1.45, opacity: 0.62, tint: 0xd9fff0, seed: 402 },
+      { x: 4.85, y: 3.80, z: -6.0, speed: 0.95, opacity: 0.44, tint: 0xbfe8ff, seed: 403 },
+      { x: 5.10, y: 3.90, z: -7.7, speed: 0.62, opacity: 0.28, tint: 0xc9c2ff, seed: 404 }
+    ];
+    var layers = [];
+    for (var li = 0; li < layerCfg.length; li++) {
+      var lc = layerCfg[li];
+      var tex = rainCurtainTexture(lc.seed, canvasW, mobile);
+      tex.offset.set(0, 0.13 + li * 0.21);
+      var mat = new T.MeshBasicMaterial({
+        map: tex,
+        color: lc.tint,
         transparent: true,
-        opacity: 0.14,
-        side: T.DoubleSide,
-        depthWrite: false
-      });
-      var glass = new T.Mesh(paneGeo, glassMat);
-      root.add(glass);
-
-      var borderMat = new T.LineBasicMaterial({
-        color: tone, transparent: true, opacity: 0.4, depthWrite: false
-      });
-      var border = new T.LineLoop(outlineGeo, borderMat);
-      border.position.z = 0.006;
-      root.add(border);
-
-      var uiMat = new T.MeshBasicMaterial({
-        map: sectorPaneTexture(sector, i),
-        transparent: true,
+        opacity: lc.opacity,
         depthWrite: false,
-        side: T.DoubleSide,
-        opacity: 0.52
+        blending: T.AdditiveBlending,
+        side: T.DoubleSide
       });
-      var ui = new T.Mesh(uiGeo, uiMat);
-      ui.position.z = 0.008;
-      root.add(ui);
-
-      var plateMat = new T.SpriteMaterial({
-        map: sectorNameTexture(sector, i),
-        transparent: true,
-        depthWrite: false,
-        opacity: 0.6
-      });
-      var plate = new T.Sprite(plateMat);
-      plate.scale.set(1.55, 0.36, 1);
-      plate.position.set(0, -PANE_H / 2 - 0.24, 0.02);
-      root.add(plate);
-
-      var glow = glowSprite(tone, 2.6, 0.08);
-      glow.position.z = -0.16;
-      root.add(glow);
-
-      glass.userData.sectorId = (sector && sector.id) || '';
-      hoverables.push(glass);
-
-      items.push({
-        id: (sector && sector.id) || null,
-        root: root,
-        glassMat: glassMat,
-        borderMat: borderMat,
-        uiMat: uiMat,
-        plateMat: plateMat,
-        glowMat: glow.material,
-        baseX: px,
-        baseY: YS[i],
-        baseZ: pz,
-        yaw: yaw,
-        toneColor: new T.Color(tone),
-        phase: i * 0.8 + rnd() * 0.4,
-        focus: 0,
-        hover: 0
+      var mesh = new T.Mesh(wallGeo, mat);
+      mesh.position.set(lc.x, lc.y, lc.z);
+      mesh.rotation.y = Math.atan2(0.1 - lc.x, 13.6 - lc.z) + (rnd() - 0.5) * 0.06;
+      g.add(mesh);
+      layers.push({
+        tex: tex,
+        mat: mat,
+        baseOpacity: lc.opacity,
+        speed: lc.speed,
+        phase: rnd() * Math.PI * 2
       });
     }
 
-    // a soft horizontal band of light behind the arc
-    var bandTex = texture(256, 64, function (ctx, w, h) {
-      ctx.clearRect(0, 0, w, h);
-      var gv = ctx.createLinearGradient(0, 0, 0, h);
-      gv.addColorStop(0, 'rgba(34,211,238,0)');
-      gv.addColorStop(0.5, 'rgba(34,211,238,0.85)');
-      gv.addColorStop(1, 'rgba(34,211,238,0)');
-      ctx.fillStyle = gv;
-      ctx.fillRect(0, 0, w, h);
-      var gh = ctx.createLinearGradient(0, 0, w, 0);
-      gh.addColorStop(0, 'rgba(255,255,255,0)');
-      gh.addColorStop(0.5, 'rgba(255,255,255,1)');
-      gh.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.globalCompositeOperation = 'destination-in';
-      ctx.fillStyle = gh;
-      ctx.fillRect(0, 0, w, h);
-    });
-    var bandMat = new T.MeshBasicMaterial({
-      map: bandTex,
-      color: C.cyan,
-      transparent: true,
-      opacity: 0.24,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide
-    });
-    var band = new T.Mesh(new T.PlaneGeometry(20, 2.4), bandMat);
-    band.position.set(5.2, 2.95, -9.4);
-    g.add(band);
+    // Six anchored streams, spread across the field: one per use-case id.
+    var anchorGeo = new T.PlaneGeometry(0.625, 40);
+    var anchorX = mobile
+      ? [4.0, 4.8, 5.6, 6.4, 7.2, 8.0]
+      : [2.3, 3.4, 4.4, 5.5, 6.6, 7.6];
+    var anchorZ = mobile
+      ? [-3.05, -3.8, -3.15, -4.3, -3.6, -4.15]
+      : [-3.2, -4.6, -2.9, -5.2, -3.6, -5.8];
+    var anchorSpeed = [2.9, 2.2, 3.3, 1.9, 2.6, 1.7];
+    var anchorOpacity = [0.5, 0.44, 0.52, 0.4, 0.46, 0.42];
+    var anchors = [];
+    for (var i = 0; i < 6; i++) {
+      var sector = sectorsData[i] || null;
+      var id = (sector && sector.id) || ('sector-' + (i + 1));
+      var ax = anchorX[i % anchorX.length];
+      var az = anchorZ[i % anchorZ.length];
+      var streamTex = rainStreamTexture(910 + i * 37);
+      streamTex.offset.set(0, 0.11 + i * 0.137);
+      var streamMat = new T.MeshBasicMaterial({
+        map: streamTex,
+        transparent: true,
+        opacity: anchorOpacity[i],
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        side: T.DoubleSide
+      });
+      var stream = new T.Mesh(anchorGeo, streamMat);
+      stream.position.set(ax, 3.5, az);
+      stream.rotation.y = Math.atan2(0.1 - ax, 13.6 - az);
+      g.add(stream);
 
-    // slow dust
-    var dustCount = mobile ? 90 : 200;
+      var labelMat = new T.SpriteMaterial({
+        map: rainLabelTexture(sector, i),
+        transparent: true,
+        depthWrite: false,
+        opacity: 0
+      });
+      var label = new T.Sprite(labelMat);
+      label.scale.set(1.75, 0.44, 1);
+      label.position.set(ax + 0.3, 7.0, az);
+      label.renderOrder = 3;
+      label.visible = false;
+      g.add(label);
+
+      anchors.push({
+        id: id,
+        mesh: stream,
+        mat: streamMat,
+        tex: streamTex,
+        label: label,
+        labelMat: labelMat,
+        baseX: ax,
+        baseY: 3.5,
+        baseZ: az,
+        baseOpacity: anchorOpacity[i],
+        speed: anchorSpeed[i],
+        boost: 0,
+        tint: new T.Color(0xffffff)
+      });
+    }
+
+    // Deep glow behind the rain; the site's violet/cyan leaks in at the edges.
+    var auraGreen = glowSprite(0x39ff9c, 28, 0.1);
+    auraGreen.position.set(5.2, 3.2, -13.5);
+    g.add(auraGreen);
+    var auraViolet = glowSprite(C.violet, 20, 0.1);
+    auraViolet.position.set(0.6, 5.4, -9.5);
+    g.add(auraViolet);
+    var auraCyan = glowSprite(C.cyan, 16, 0.075);
+    auraCyan.position.set(9.8, 1.2, -8.5);
+    g.add(auraCyan);
+
+    // Faint drifting dust.
+    var dustCount = mobile ? 80 : 180;
     var dustGeo = new T.BufferGeometry();
     var dustPos = cloudPositions(dustCount, 8.5, rnd);
     for (var d = 0; d < dustCount; d++) {
-      dustPos[d * 3] += 5.0;
-      dustPos[d * 3 + 1] = dustPos[d * 3 + 1] * 0.5 + 2.85;
-      dustPos[d * 3 + 2] -= 7.0;
+      dustPos[d * 3] = dustPos[d * 3] * 0.6 + 4.8;
+      dustPos[d * 3 + 1] = dustPos[d * 3 + 1] * 0.55 + 3.2;
+      dustPos[d * 3 + 2] = dustPos[d * 3 + 2] * 0.5 - 5.0;
     }
     dustGeo.setAttribute('position', new T.BufferAttribute(dustPos, 3));
-    var dustMat = pointsMaterial(mobile ? 0.06 : 0.05, 0.28);
-    dustMat.color = new T.Color(C.cyanSoft);
+    var dustMat = pointsMaterial(mobile ? 0.06 : 0.05, 0.24);
+    dustMat.color = new T.Color(0x9fe8c8);
     var dust = new T.Points(dustGeo, dustMat);
+    dust.renderOrder = 2;
     g.add(dust);
 
-    var overhead = new T.PointLight(C.violet, 2.0, 27, 2);
-    overhead.position.set(5.2, 8.2, 1.5);
+    var overhead = new T.PointLight(0x3ddc97, 1.4, 28, 2);
+    overhead.position.set(5.2, 9.0, 0.5);
     g.add(overhead);
 
-    var aura = glowSprite(C.violet, 20, 0.1);
-    aura.position.set(5.2, 3.4, -12.5);
-    g.add(aura);
-
-    var tmpColor = new T.Color();
-    var signalColor = new T.Color(C.signal);
     var focusLevel = 0;
+    var focusColor = new T.Color(0xffffff);
+    var tintWork = new T.Color();
 
     return {
       group: g,
-      hoverables: hoverables,
+      hoverables: [],
       update: function (dt, t) {
         var focused = -1;
-        for (var i = 0; i < items.length; i++) {
-          if (state.focusSector && state.focusSector === items[i].id) { focused = i; break; }
+        for (var i = 0; i < anchors.length; i++) {
+          if (state.focusSector && state.focusSector === anchors[i].id) { focused = i; break; }
         }
-        focusLevel = approach(focusLevel, focused >= 0 ? 1 : 0, 5.0, dt);
+        focusLevel = approach(focusLevel, focused >= 0 ? 1 : 0, 4.5, dt);
 
-        for (var j = 0; j < items.length; j++) {
-          var it = items[j];
-          var isFocus = focused === j;
-          var wantHover = (state.hover && state.hover.kind === 'sector' && state.hover.id === it.id) ? 1 : 0;
-          it.focus = approach(it.focus, isFocus ? 1 : 0, 5.5, dt);
-          it.hover = approach(it.hover, wantHover, 9, dt);
-          var level = Math.max(it.focus, it.hover);
-          var dim = focusLevel * (1 - it.focus);
-          var bob = REDUCED ? 0 : Math.sin(t * 0.42 + it.phase) * 0.035;
-          var forward = it.focus * 0.52 + it.hover * 0.16;
-          var lift = it.focus * 0.1 + it.hover * 0.12;
-
-          it.root.position.x = it.baseX + Math.sin(it.yaw) * forward;
-          it.root.position.z = it.baseZ + Math.cos(it.yaw) * forward;
-          it.root.position.y = it.baseY + bob + lift;
-          it.root.scale.setScalar(1 + level * 0.05);
-
-          it.glassMat.opacity = 0.2 + level * 0.16 - dim * 0.06;
-          it.glassMat.emissiveIntensity = 0.14 + level * 0.4;
-          it.borderMat.opacity = 0.5 + level * 0.44 - dim * 0.2;
-          it.uiMat.opacity = 0.62 + level * 0.3 - dim * 0.3;
-          /* name plates stay quiet until a pane is hovered or selected */
-          it.plateMat.opacity = Math.max(0, level * 0.95 - dim * 0.4);
-          it.glowMat.opacity = 0.1 + level * 0.18 - dim * 0.04;
-
-          tmpColor.copy(it.toneColor).lerp(signalColor, it.focus * 0.78);
-          it.borderMat.color.copy(tmpColor);
-          it.glowMat.color.copy(tmpColor);
+        for (var j = 0; j < anchors.length; j++) {
+          var a = anchors[j];
+          a.boost = approach(a.boost, focused === j ? 1 : 0, 5.5, dt);
+          var dim = focusLevel * (1 - a.boost);
+          a.mat.opacity = clamp(
+            a.baseOpacity + a.boost * (1 - a.baseOpacity) - dim * a.baseOpacity * 0.5,
+            0.05, 1
+          );
+          a.labelMat.opacity = a.boost * 0.62;
+          a.label.visible = a.labelMat.opacity > 0.02;
+          a.mesh.position.set(
+            a.baseX + a.boost * 0.06,
+            a.baseY + a.boost * 0.24,
+            a.baseZ + a.boost * 0.6
+          );
+          a.label.position.set(
+            a.baseX + 0.3 + a.boost * 0.06,
+            7.0 + a.boost * 0.24,
+            a.baseZ + a.boost * 0.6
+          );
+          tintWork.copy(a.tint).lerp(focusColor, a.boost * 0.6);
+          a.mat.color.copy(tintWork);
         }
 
-        if (!REDUCED) {
-          aura.material.opacity = 0.09 + Math.sin(t * 0.3) * 0.02;
-          bandMat.opacity = 0.2 + Math.sin(t * 0.24) * 0.04;
-          dust.rotation.y = t * 0.006;
+        if (REDUCED) return;
+
+        // Scroll: whole curtains move down, each at its own pace.
+        for (var l = 0; l < layers.length; l++) {
+          var L = layers[l];
+          L.tex.offset.y += (L.speed * dt) / TILE;
+          if (L.tex.offset.y >= 1) L.tex.offset.y -= Math.floor(L.tex.offset.y);
+          L.mat.opacity = L.baseOpacity * (0.93 + 0.07 * Math.sin(t * 0.4 + L.phase));
         }
+        for (var k = 0; k < anchors.length; k++) {
+          var A = anchors[k];
+          A.tex.offset.y += (A.speed * (1 + A.boost * 2.4) * dt) / TILE;
+          if (A.tex.offset.y >= 1) A.tex.offset.y -= Math.floor(A.tex.offset.y);
+        }
+        auraGreen.material.opacity = 0.085 + Math.sin(t * 0.29) * 0.02;
+        auraViolet.material.opacity = 0.09 + Math.sin(t * 0.23 + 1.1) * 0.02;
+        auraCyan.material.opacity = 0.065 + Math.sin(t * 0.31 + 2.2) * 0.015;
+        dust.rotation.y = t * 0.007;
+        dustMat.opacity = 0.22 + Math.sin(t * 0.42) * 0.04;
       }
     };
   }
@@ -2457,7 +2877,7 @@
 
   // Mobile framing: subject anchor per room (world X and base-camera distance)
   // plus a per-room pull-back so wide arrangements do not clip in portrait.
-  var MOB_SUBJECT_X = [3.1, 4.25, 4.35, 5.30, 3.7, 2.9, 3.5];
+  var MOB_SUBJECT_X = [4.74, 4.25, 4.35, 5.30, 3.7, 2.9, 3.5];
   var MOB_SUBJECT_D = [16.2, 18.0, 17.5, 19.2, 18.2, 17.1, 20.5];
   var MOB_PULL = [8.0, 9.0, 14.0, 11.5, 12.0, 9.0, 10.0];
 

@@ -70,10 +70,10 @@ A hand-built, dependency-free 3D site: one WebGL canvas behind seven scroll chap
 
 | Chapter | What it does |
 | --- | --- |
-| **01 Arrival** | A neural core in drifting particles; the studio plate; “Intelligence, engineered.” and how we work — custom build, one quote, deployed on your systems. |
+| **01 Arrival** | A 3D transformer architecture — input tokens queued, flowing through attention and MLP layers, with a data spine and a next-token leaving the stack. The studio plate and how we work sit beneath the copy. |
 | **02 The model** | “All models are false, some are useful.” A worked example comparing three ways to estimate the same custom build — the average, the line-item estimate and the memorised history — against twelve past builds and the next one. The 3D surface follows the selected estimate: flat, useful, then overfit. |
 | **03 Capabilities** | One faceted crystal with six faces — AI solutions, AI inside software, fine-tuning, RAG, chatbots, web & product. Select a face for its specification sheet. |
-| **04 Use cases** | Six holographic windows for where the work lands: support, sales, documents, internal knowledge, content, product. |
+| **04 Use cases** | A Matrix-style wall of falling glyphs in 3D — endless possibility — with the six use cases that earn their keep listed alongside. |
 | **05 Stack** | Eight selectable elements of the actual toolchain, plus an honest “what we do not promise” panel. |
 | **06 Process** | The six-step engagement pipeline, with a signal travelling along it, and the commercial model: custom scope, one fixed quote, deployed on your systems, no subscription. |
 | **07 Contact** | A portal behind the enquiry form. |
@@ -83,7 +83,7 @@ Details worth knowing:
 * **Login is in the top-right corner** of the header (and in the mobile menu) and points at `/login`.
 * **Play the tour** in the hero auto-advances the chapters like a presentation; scrolling, a key press or Esc stops it.
 * **Drag to look around**; scroll or use arrow keys to travel. The rail on the right tracks the chapter.
-* Select 3D objects (crystal faces, windows, chips) with the mouse — every object is also available in the page interface, so nothing depends on hitting a 3D target.
+* Select 3D objects (crystal faces, chips) with the mouse — every object is also available in the page interface, so nothing depends on hitting a 3D target. The use-case chapter's glyph rain is ambient; use its list.
 * Deep links: `?room=0…6` opens a chapter directly.
 * No-WebGL, JS-off and reduced-motion visitors still get readable chapters; all content is in the DOM.
 * The site has **no inline scripts**, so the app's strict Content-Security-Policy applies unchanged.

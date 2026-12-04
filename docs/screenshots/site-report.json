@@ -28,6 +28,10 @@
       true
     ],
     [
+      "stage API exposes every method",
+      true
+    ],
+    [
       "WebGL context created",
       true
     ],

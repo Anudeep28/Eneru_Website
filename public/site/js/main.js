@@ -402,6 +402,7 @@
     var el = sections[index];
     if (!el) return null;
     var centered = el.offsetTop + el.offsetHeight / 2 - window.innerHeight / 2;
+    var top;
     /* Chapters much taller than the viewport look wrong when centred
        (the heading slides under the fixed header), so align their heading
        just below the header instead. Chapters that only just overflow are
@@ -411,9 +412,14 @@
       var headingTop = heading
         ? heading.getBoundingClientRect().top + window.scrollY
         : el.offsetTop;
-      return Math.max(0, headingTop - HEADER_INSET);
+      top = Math.max(0, headingTop - HEADER_INSET);
+    } else {
+      top = Math.max(0, centered);
     }
-    return Math.max(0, centered);
+    /* A few pixels of scroll would hide the kicker under the fixed topbar;
+       prefer the very top of the page in that case. */
+    if (top > 0 && top < 90) top = 0;
+    return top;
   }
 
   function goToRoom(index) {

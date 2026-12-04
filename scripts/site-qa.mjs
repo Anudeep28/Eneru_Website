@@ -86,6 +86,8 @@ try {
   log('Page facts:', JSON.stringify(facts, null, 2));
 
   report.checks.push(['stage API present', facts.stageApi]);
+  const requiredStageApi = ['setRoom', 'jumpToRoom', 'setFit', 'setModel', 'focusCapability', 'focusStack', 'focusSector'];
+  report.checks.push(['stage API exposes every method', facts.stageApi && requiredStageApi.every((m) => facts.stageApiMethods.includes(m))]);
   report.checks.push(['WebGL context created', facts.webgl]);
   report.checks.push(['no-webgl fallback not triggered', !facts.noWebgl]);
   report.checks.push(['seven chapters', facts.sections === 7]);
