@@ -244,7 +244,7 @@ export default {
           <div>
             <a class="back-link" href="#/clients">${icon('chevron-left')} Back to clients</a>
             <h2>Add a new client</h2>
-            <p>Capture the enquiry, build the quotation and send it automatically.</p>
+            <p id="form-subtitle">Capture the enquiry, build the quotation and send it automatically.</p>
           </div>
           <div class="page-intro-actions">
             <button class="btn btn-primary mobile-submit" type="submit" form="client-form">Create client</button>
@@ -361,14 +361,14 @@ export default {
               </section>
             </div>
 
-            <aside class="client-form-side" data-client-only>
+            <aside class="client-form-side">
               <section class="card quote-summary">
-                <div class="quote-summary-head">
+                <div class="quote-summary-head" data-client-only>
                   <span class="eyebrow">Live quotation</span>
                   <h3>${settings.business?.name || 'Eneru'}</h3>
                   <p>${settings.business?.tagline || 'AI Solutions & Software Studio'}</p>
                 </div>
-                <div class="quote-summary-body">
+                <div class="quote-summary-body" data-client-only>
                   <div class="summary-row"><span>Services</span><strong id="summary-count">1</strong></div>
                   <div class="summary-row"><span>Outsourced total</span><strong id="summary-outsourced">₹0</strong></div>
                   <div class="summary-row"><span>My amount</span><strong id="summary-mine">₹0</strong></div>
@@ -382,23 +382,35 @@ export default {
                   </p>
                 </div>
                 <div class="quote-summary-foot">
-                  <label class="switch">
+                  <label class="switch" data-client-only>
                     <input type="checkbox" id="send-welcome" checked>
                     <span class="switch-track"></span>
                     <span class="switch-label">Send welcome + quotation on WhatsApp &amp; email</span>
                   </label>
+                  <div class="lead-next" data-lead-only>
+                    <strong>Lead / in discussion</strong>
+                    <p>No quotation or message is sent. Saving the lead starts its follow-up reminders.</p>
+                  </div>
                   <button class="btn btn-primary btn-block btn-lg" type="submit" id="save-client">
                     ${icon('send')} Create client &amp; send quote
                   </button>
-                  <p class="hint center">The quotation PDF and a public link are generated automatically.</p>
+                  <p class="hint center" data-client-only>The quotation PDF and a public link are generated automatically.</p>
                 </div>
               </section>
 
-              <div class="callout summary-callout">
+              <div class="callout summary-callout" data-client-only>
                 ${icon('sparkles')}
                 <div>
                   <strong>What happens next?</strong>
                   <p>The client receives a welcome message with the itemised quotation. You can resend it any time from their page.</p>
+                </div>
+              </div>
+
+              <div class="callout lead-callout" data-lead-only>
+                ${icon('users')}
+                <div>
+                  <strong>What happens next?</strong>
+                  <p>You get a follow-up reminder every 3 days until this lead is confirmed. Nothing is sent to the client while it stays a lead.</p>
                 </div>
               </div>
             </aside>
@@ -439,6 +451,14 @@ export default {
       if (mobileSubmit) mobileSubmit.textContent = status === 'lead' ? 'Save lead' : 'Create client';
       const badge = page.querySelector('[data-quote-badge]');
       if (badge) badge.hidden = status !== 'active';
+      const subtitle = page.querySelector('#form-subtitle');
+      if (subtitle) {
+        subtitle.textContent = status === 'lead'
+          ? 'Capture the enquiry now. You can build the quotation once the lead confirms.'
+          : 'Capture the enquiry, build the quotation and send it automatically.';
+      }
+      const summaryCard = page.querySelector('.quote-summary');
+      if (summaryCard) summaryCard.classList.toggle('is-lead', status === 'lead');
     }
 
     page.addEventListener('change', (event) => {

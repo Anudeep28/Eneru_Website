@@ -1152,6 +1152,11 @@
 .summary-callout strong { display: block; margin-bottom: 2px; }
 .summary-callout p { margin: 0; }
 
+/* Lead mode: the save button must stay visible even though the quote summary is hidden. */
+.quote-summary.is-lead .quote-summary-foot { border-top: 0; }
+.lead-next { font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.lead-next strong { display: block; color: var(--ink); font-size: 12px; margin-bottom: 2px; }
+
 /* ---------------------------------------------------------- */
 /* Usage                                                       */
 /* ---------------------------------------------------------- */
