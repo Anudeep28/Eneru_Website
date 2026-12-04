@@ -5,8 +5,9 @@
 -- and must never appear on the client quotation page, the PDF, or any email.
 -- This is enforced structurally: server/lib/quote-data.js contains no reference
 -- to software_purchases (same rule as service_tasks in migration 005).
-
-BEGIN;
+--
+-- No explicit BEGIN/COMMIT here: the migration runner already wraps each file
+-- in a transaction, and a nested COMMIT would end it early.
 
 -- 1. Software can be subscription-based, pay-as-you-go, or both.
 --    'both' = a monthly subscription that ALSO has ad-hoc usage purchases.
@@ -54,5 +55,3 @@ CREATE TRIGGER software_purchases_updated_at
 --    Used in the priority queue and lists so long catalogue names stay scannable.
 ALTER TABLE client_services
   ADD COLUMN IF NOT EXISTS short_name text;
-
-COMMIT;
