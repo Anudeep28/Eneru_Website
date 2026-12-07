@@ -11,6 +11,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import config from '../server/config.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.env.QA_BASE || 'http://127.0.0.1:3100';
@@ -42,7 +43,12 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+    if (message.type() !== 'error') return;
+    const location = message.location();
+    errors.push(`console: ${message.text() || 'resource load failed'}${location?.url ? ` @ ${location.url}` : ''}`);
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`);
   });
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('requestfailed', (request) => {
@@ -67,6 +73,19 @@ try {
       stackItems: document.querySelectorAll('.stack').length,
       sectors: document.querySelectorAll('.sector-row').length,
       steps: document.querySelectorAll('#process-steps li').length,
+      outcomes: document.querySelectorAll('#outcomes li').length,
+      heroActions: document.querySelectorAll('#arrival .actions .btn, #arrival .actions button').length,
+      primaryCta: (() => {
+        const el = document.getElementById('primary-cta');
+        return el ? { href: el.getAttribute('href'), label: el.textContent.trim() } : null;
+      })(),
+      whatsappFallbackHidden: document.getElementById('whatsapp-link')?.hidden ?? null,
+      proofCards: document.querySelectorAll('#proof-grid .proof-card').length,
+      deliverables: document.querySelectorAll('#proof-deliverables li').length,
+      engagementSteps: document.querySelectorAll('#engagement-steps li').length,
+      faqItems: document.querySelectorAll('#faq-list .faq__item').length,
+      bands: document.querySelectorAll('.band').length,
+      navLabels: Array.from(document.querySelectorAll('.topnav a')).map((a) => a.textContent.trim()),
       stairTitle: document.getElementById('arrival-title')?.textContent?.trim(),
       fontsReady: document.fonts ? document.fonts.status : 'unknown',
       montserrat: document.fonts ? document.fonts.check('300 16px Montserrat') : false,
@@ -100,6 +119,20 @@ try {
   report.checks.push(['no horizontal overflow (desktop)', facts.overflowX <= 2]);
   report.checks.push(['login points to /login', facts.loginHref === '/login']);
   report.checks.push(['login sits in the top-right corner', facts.loginBox ? facts.loginBox.right > 1300 && facts.loginBox.top < 90 : false]);
+  report.checks.push(['three outcome lines in the hero', facts.outcomes === 3, `${facts.outcomes}`]);
+  report.checks.push(['hero has two CTAs (no third action)', facts.heroActions === 2, `${facts.heroActions} actions`]);
+  report.checks.push([
+    'primary CTA falls back safely while WhatsApp is unset',
+    Boolean(facts.primaryCta) && facts.primaryCta.href === '#contact' && /Start a conversation/.test(facts.primaryCta.label),
+    facts.primaryCta?.href
+  ]);
+  report.checks.push(['WhatsApp fallback hidden while unset', facts.whatsappFallbackHidden === true]);
+  report.checks.push(['task-first navigation labels', facts.navLabels.includes('What we build') && facts.navLabels.includes('Proof') && !facts.navLabels.includes('Stack')]);
+  report.checks.push(['proof band: three evidence cards', facts.proofCards === 3]);
+  report.checks.push(['proof band: five deliverables', facts.deliverables === 5]);
+  report.checks.push(['engagement band: three steps', facts.engagementSteps === 3]);
+  report.checks.push(['FAQ lists six questions', facts.faqItems === 6]);
+  report.checks.push(['two editorial bands present', facts.bands === 2]);
 
   const chapters = ['arrival', 'model', 'capabilities', 'sectors', 'stack', 'process', 'contact'];
   for (let i = 0; i < chapters.length; i += 1) {
@@ -122,6 +155,97 @@ try {
     report.checks.push([`chapter ${i + 1} heading visible`, Boolean(visible && visible.visible && visible.top >= 68 && visible.left >= 0 && visible.left < 860)]);
     if (!visible) log(`  ! chapter ${i + 1} heading not found`);
   }
+
+  // Editorial bands (not chapters): proof, commercial model, FAQ
+  await page.goto(`${BASE}/#proof`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(700);
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = 'auto';
+    document.getElementById('proof')?.scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(500);
+  const proofHeadingVisible = await page.evaluate(() => {
+    const el = document.getElementById('proof-title');
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.top < window.innerHeight;
+  });
+  report.checks.push(['proof band heading visible', proofHeadingVisible]);
+  await page.locator('#proof').screenshot({ path: path.join(OUT, 'site-proof.png') });
+  report.screens.push('site-proof.png');
+  log('captured site-proof.png');
+
+  await page.locator('#engagement').screenshot({ path: path.join(OUT, 'site-engagement.png') });
+  report.screens.push('site-engagement.png');
+
+  await page.locator('#faq').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.locator('#faq-list .faq__item summary').first().click();
+  await page.waitForTimeout(350);
+  const faqState = await page.evaluate(() => {
+    const first = document.querySelector('#faq-list .faq__item');
+    return { open: Boolean(first && first.open), answer: first?.querySelector('p')?.textContent?.trim().length || 0 };
+  });
+  report.checks.push(['FAQ item opens with an answer', faqState.open && faqState.answer > 20, `${faqState.answer} chars`]);
+  await page.locator('#faq').screenshot({ path: path.join(OUT, 'site-faq.png') });
+  report.screens.push('site-faq.png');
+
+  // Public enquiry → CRM lead, end to end, then clean up through the API.
+  const stamp = String(Date.now()).slice(-7);
+  const enquiryName = `QA Site Enquiry ${stamp}`;
+  await page.goto(`${BASE}/?room=6`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  await page.fill('#f-name', enquiryName);
+  await page.fill('#f-company', 'QA Site Co');
+  await page.fill('#f-email', `qa-site-${stamp}@example.in`);
+  await page.fill('#f-phone', '9876500200');
+  await page.selectOption('#f-interest', { label: 'RAG / knowledge assistant' });
+  await page.selectOption('#f-data', { label: 'Documents, PDFs, manuals' });
+  await page.fill('#f-message', 'Automated site QA enquiry — please ignore.');
+  await page.waitForTimeout(1600); // clear the elapsed_ms bot gate
+  const [enquiryResponse] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes('/api/public/enquiry') && response.request().method() === 'POST'),
+    page.click('#enquiry-submit')
+  ]);
+  report.checks.push(['enquiry form posts to the public API', enquiryResponse.status() === 201, `HTTP ${enquiryResponse.status()}`]);
+  await page.waitForTimeout(700);
+  const successState = await page.evaluate(() => {
+    const panel = document.getElementById('form-success');
+    return Boolean(panel) && panel.hidden === false && getComputedStyle(panel).display !== 'none';
+  });
+  report.checks.push(['enquiry shows a success panel', successState]);
+  await page.screenshot({ path: path.join(OUT, 'site-enquiry-success.png') });
+  report.screens.push('site-enquiry-success.png');
+
+  const cleanup = await page.evaluate(async ({ name, adminEmail, adminPassword }) => {
+    const readCsrf = () => {
+      const match = document.cookie.match(/(?:^|;\s*)vc_csrf=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : '';
+    };
+    const login = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': readCsrf() },
+      body: JSON.stringify({ email: adminEmail, password: adminPassword })
+    });
+    const loginStatus = login.status;
+    await login.text();
+    if (!loginStatus.toString().startsWith('2')) return { login: loginStatus, found: false, deleted: false };
+    // Login rotates the CSRF cookie by design — read the new token before writes.
+    const csrf = readCsrf();
+    const list = await (await fetch('/api/clients?status=lead')).json();
+    const lead = (list.clients || []).find((item) => item.name === name);
+    let deleted = false;
+    if (lead) {
+      const del = await fetch(`/api/clients/${lead.id}`, { method: 'DELETE', headers: { 'X-CSRF-Token': csrf } });
+      deleted = del.ok;
+      await del.text();
+    }
+    const logout = await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+    await logout.text();
+    return { login: loginStatus, found: Boolean(lead), deleted };
+  }, { name: enquiryName, adminEmail: config.admin.email, adminPassword: config.admin.password });
+  report.checks.push(['website enquiry appeared in the CRM as a lead', cleanup.login === 200 && cleanup.found === true, JSON.stringify(cleanup)]);
+  report.checks.push(['QA lead removed after the test', cleanup.deleted === true]);
 
   // Dialogs
   await page.goto(`${BASE}/?room=2`, { waitUntil: 'networkidle' });
@@ -261,6 +385,14 @@ try {
     await p.waitForTimeout(1500);
     await p.screenshot({ path: path.join(OUT, `site-${label}-contact.png`) });
     report.screens.push(`site-${label}-contact.png`);
+    await p.goto(`${BASE}/#proof`, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(900);
+    await p.locator('#proof').screenshot({ path: path.join(OUT, `site-${label}-proof.png`) });
+    report.screens.push(`site-${label}-proof.png`);
+    await p.goto(`${BASE}/?room=6`, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(1200);
+    await p.locator('#faq').screenshot({ path: path.join(OUT, `site-${label}-faq.png`) });
+    report.screens.push(`site-${label}-faq.png`);
     log(`captured ${label} screens`);
     await ctx.close();
   }

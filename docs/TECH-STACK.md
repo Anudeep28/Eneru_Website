@@ -46,7 +46,7 @@ The website and the CRM are **one custom-built application** — hand-written HT
 ### Back end
 
 - **Node.js 22** (declared `node >= 20`), **Express 4**.
-- One process serves the public site at `/`, the CRM at `/login` and `/app`, the public quotation links at `/q/<token>`, and the JSON API at `/api/*`.
+- One process serves the public site at `/`, the CRM at `/login` and `/app`, the public quotation links at `/q/<token>`, the website enquiry endpoint at `/api/public/enquiry`, and the JSON API at `/api/*`.
 - **PostgreSQL** access through `pg` with parameterised queries and transactions.
 - Validation with **zod**; configuration from `.env` via **dotenv**.
 - Quotation PDFs generated server-side with **PDFKit**.

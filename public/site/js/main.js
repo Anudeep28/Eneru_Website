@@ -66,6 +66,130 @@
     }).join('');
   }
 
+  /* ------------------------------------------------------------------------
+     WhatsApp + fallback links
+  ------------------------------------------------------------------------ */
+  function whatsappDigits() {
+    var c = DATA.contact || {};
+    return String(c.whatsapp || c.phone || '').replace(/\D/g, '');
+  }
+
+  function whatsappUrl(text) {
+    var digits = whatsappDigits();
+    if (!digits) return null;
+    return 'https://wa.me/' + digits + (text ? '?text=' + encodeURIComponent(text) : '');
+  }
+
+  var WHATSAPP_HELLO = 'Hi Eneru — I found your site and would like to talk about a project.';
+
+  /* ------------------------------------------------------------------------
+     Outcome lines, proof band, commercial band and FAQ
+  ------------------------------------------------------------------------ */
+  function buildOutcomes() {
+    var list = $('#outcomes');
+    if (!list) return;
+    list.innerHTML = (DATA.outcomes || []).map(function (item) {
+      return '<li><span class="outcomes__dot" aria-hidden="true"></span>' + escapeHtml(item) + '</li>';
+    }).join('');
+  }
+
+  function buildProof() {
+    var proof = DATA.proof;
+    if (!proof) return;
+    var kicker = $('#proof-kicker');
+    if (kicker) kicker.textContent = proof.kicker || '';
+    var title = $('#proof-title');
+    if (title) title.textContent = proof.title || '';
+    var intro = $('#proof-intro');
+    if (intro) intro.textContent = proof.intro || '';
+
+    var grid = $('#proof-grid');
+    if (grid) {
+      grid.innerHTML = (proof.evidence || []).map(function (item) {
+        return '<article class="proof-card">' +
+          '<p class="proof-card__tag">' + escapeHtml(item.tag) + '</p>' +
+          '<h3>' + escapeHtml(item.title) + '</h3>' +
+          '<p>' + escapeHtml(item.body) + '</p>' +
+          '</article>';
+      }).join('');
+    }
+
+    var deliverables = $('#proof-deliverables');
+    if (deliverables) {
+      deliverables.innerHTML = (proof.deliverables || []).map(function (item) {
+        return '<li>' + escapeHtml(item) + '</li>';
+      }).join('');
+    }
+
+    var cta = $('#proof-cta');
+    if (cta && proof.cta) {
+      cta.setAttribute('href', proof.cta.href || '#contact');
+      cta.innerHTML = escapeHtml(proof.cta.label) + ' <span aria-hidden="true">→</span>';
+    }
+
+    var caseGrid = $('#case-grid');
+    var cases = DATA.caseStudies || [];
+    if (caseGrid && cases.length) {
+      caseGrid.hidden = false;
+      caseGrid.innerHTML = cases.map(function (item) {
+        return '<article class="case-card">' +
+          '<p class="case-card__sector">' + escapeHtml(item.sector) + '</p>' +
+          '<h3>' + escapeHtml(item.problem) + '</h3>' +
+          '<p>' + escapeHtml(item.build) + '</p>' +
+          '<p class="case-card__outcome">' + escapeHtml(item.outcome) + '</p>' +
+          (item.duration ? '<p class="case-card__meta">' + escapeHtml(item.duration) + '</p>' : '') +
+          '</article>';
+      }).join('');
+    }
+  }
+
+  function buildEngagement() {
+    var data = DATA.engagement;
+    if (!data) return;
+    var kicker = $('#engagement-kicker');
+    if (kicker) kicker.textContent = data.kicker || '';
+    var title = $('#engagement-title');
+    if (title) title.textContent = data.title || '';
+    var intro = $('#engagement-intro');
+    if (intro) intro.textContent = data.intro || '';
+
+    var steps = $('#engagement-steps');
+    if (steps) {
+      steps.innerHTML = (data.steps || []).map(function (step) {
+        return '<li><span class="num">' + escapeHtml(step.n) + '</span>' +
+          '<div><h3>' + escapeHtml(step.title) + '</h3><p>' + escapeHtml(step.body) + '</p></div></li>';
+      }).join('');
+    }
+
+    var included = $('#engagement-included');
+    if (included) {
+      included.innerHTML = (data.included || []).map(function (item) {
+        return '<li>' + escapeHtml(item) + '</li>';
+      }).join('');
+    }
+
+    var pricing = $('#engagement-pricing');
+    var money = data.pricing || {};
+    if (pricing && money.enabled) {
+      pricing.hidden = false;
+      pricing.innerHTML =
+        (money.scoping ? '<div><span>Scoping sprint</span><strong>' + escapeHtml(money.scoping) + '</strong></div>' : '') +
+        (money.buildsFrom ? '<div><span>Typical builds</span><strong>' + escapeHtml(money.buildsFrom) + '</strong></div>' : '') +
+        (money.note ? '<p>' + escapeHtml(money.note) + '</p>' : '');
+    }
+  }
+
+  function buildFaq() {
+    var list = $('#faq-list');
+    if (!list) return;
+    list.innerHTML = (DATA.faq || []).map(function (item) {
+      return '<details class="faq__item">' +
+        '<summary>' + escapeHtml(item.q) + '</summary>' +
+        '<p>' + escapeHtml(item.a) + '</p>' +
+        '</details>';
+    }).join('');
+  }
+
   function buildContact() {
     var c = DATA.contact || {};
     if (c.email) {
@@ -82,6 +206,26 @@
         if (el.tagName === 'A') el.setAttribute('href', c.siteUrl || ('https://' + c.site));
       });
     }
+
+    var wa = whatsappUrl(WHATSAPP_HELLO);
+    var primary = $('#primary-cta');
+    if (primary && wa) {
+      primary.setAttribute('href', wa);
+      primary.setAttribute('target', '_blank');
+      primary.setAttribute('rel', 'noopener');
+      primary.innerHTML = 'Message on WhatsApp <span aria-hidden="true">→</span>';
+    }
+    ['#whatsapp-link', '#whatsapp-after'].forEach(function (selector) {
+      var link = $(selector);
+      if (!link) return;
+      if (wa) {
+        link.hidden = false;
+        link.setAttribute('href', wa);
+      } else {
+        link.hidden = true;
+      }
+    });
+
     var disclosure = $('#disclosure-text');
     if (disclosure && DATA.disclosure) disclosure.textContent = DATA.disclosure;
     var inlineQuote = $('#quote-inline');
@@ -487,10 +631,19 @@
   }
 
   function initTour() {
-    var btn = $('#tour-play');
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      if (tour.active) stopTour(); else startTour();
+    var triggers = $$('#tour-play, [data-tour-start]');
+    if (!triggers.length) return;
+    triggers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (tour.active) {
+          stopTour();
+          return;
+        }
+        // If the mobile menu is open, close it first so the tour is visible.
+        var toggle = $('#menu-toggle');
+        if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+        startTour();
+      });
     });
     ['wheel', 'touchmove', 'keydown'].forEach(function (type) {
       window.addEventListener(type, function (e) {
@@ -502,7 +655,7 @@
     });
     document.addEventListener('click', function (e) {
       if (!tour.active) return;
-      if (e.target.closest('#tour-play')) return;
+      if (e.target.closest('#tour-play, [data-tour-start]')) return;
       stopTour();
     });
   }
@@ -587,24 +740,34 @@
   }
 
   /* ------------------------------------------------------------------------
-     Enquiry form
+     Enquiry form — posts to the public lead endpoint, with mail/WhatsApp
+     fallbacks if the request cannot be completed.
   ------------------------------------------------------------------------ */
   function initForm() {
     var form = $('#enquiry');
     if (!form) return;
     var note = $('#form-note');
+    var success = $('#form-success');
+    var submit = $('#enquiry-submit');
     var mail = $('#mail-link');
     var email = (DATA.contact && DATA.contact.email) || 'bhagyashree@eneruopc.in';
+    var mountedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+
+    function fieldValue(selector) {
+      var el = $(selector);
+      return el ? String(el.value || '').trim() : '';
+    }
 
     function values() {
       return {
-        name: ($('#f-name').value || '').trim(),
-        company: ($('#f-company').value || '').trim(),
-        email: ($('#f-email').value || '').trim(),
-        phone: ($('#f-phone').value || '').trim(),
-        interest: $('#f-interest').value,
-        data: $('#f-data').value,
-        message: ($('#f-message').value || '').trim()
+        name: fieldValue('#f-name'),
+        company: fieldValue('#f-company'),
+        email: fieldValue('#f-email'),
+        phone: fieldValue('#f-phone'),
+        interest: $('#f-interest') ? $('#f-interest').value : '',
+        data: $('#f-data') ? $('#f-data').value : '',
+        message: fieldValue('#f-message'),
+        website: fieldValue('#f-website')
       };
     }
 
@@ -615,7 +778,7 @@
         'Name: ' + v.name,
         v.company ? 'Company: ' + v.company : '',
         'Email: ' + v.email,
-        v.phone ? 'Phone: ' + v.phone : '',
+        v.phone ? 'Mobile: ' + v.phone : '',
         'Capability: ' + (v.interest || 'not specified'),
         'Data: ' + (v.data || 'not specified'),
         '',
@@ -633,42 +796,151 @@
     }
 
     function refresh() {
-      if (mail) mail.setAttribute('href', mailto(values()));
+      var v = values();
+      if (mail) mail.setAttribute('href', mailto(v));
+      var link = $('#whatsapp-link');
+      var wa = whatsappUrl(compose(v));
+      if (link) {
+        if (wa) {
+          link.hidden = false;
+          link.setAttribute('href', wa);
+        } else {
+          link.hidden = true;
+        }
+      }
+    }
+
+    function markField(selector, ok) {
+      var field = $(selector);
+      if (!field) return;
+      var wrap = field.closest('.field');
+      if (wrap) wrap.classList.toggle('has-error', !ok);
     }
 
     function validate(v) {
-      var ok = true;
-      [
-        ['#f-name', v.name.length > 1],
+      var checks = [
+        ['#f-name', v.name.length >= 2],
         ['#f-email', /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)],
-        ['#f-message', v.message.length > 4]
-      ].forEach(function (pair) {
-        var field = document.querySelector(pair[0]);
-        if (!field) return;
-        var wrap = field.closest('.field');
-        if (wrap) wrap.classList.toggle('has-error', !pair[1]);
+        ['#f-phone', v.phone.replace(/\D/g, '').length >= 6],
+        ['#f-message', v.message.length >= 5]
+      ];
+      var ok = true;
+      checks.forEach(function (pair) {
+        markField(pair[0], pair[1]);
         if (!pair[1]) ok = false;
       });
       return ok;
     }
 
+    function setNote(message, type) {
+      if (!note) return;
+      note.textContent = message;
+      note.className = 'form-note' + (type ? ' is-' + type : '');
+    }
+
+    function showSuccess() {
+      form.classList.add('is-sent');
+      if (success) {
+        success.hidden = false;
+        success.focus({ preventScroll: true });
+      }
+    }
+
+    function resetForm() {
+      form.classList.remove('is-sent');
+      form.reset();
+      if (success) success.hidden = true;
+      mountedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+      setNote('We reply within one working day. Nothing is sent to third parties.');
+      refresh();
+      var first = $('#f-name');
+      if (first) first.focus();
+    }
+
+    var ERROR_FIELDS = {
+      name: '#f-name',
+      email: '#f-email',
+      mobile: '#f-phone',
+      message: '#f-message',
+      interest: '#f-interest',
+      data_place: '#f-data'
+    };
+
     form.addEventListener('input', refresh);
     form.addEventListener('change', refresh);
     refresh();
 
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
+    var again = $('#enquiry-again');
+    if (again) again.addEventListener('click', resetForm);
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (form.dataset.submitting === '1') return;
       var v = values();
       if (!validate(v)) {
-        note.textContent = 'Add your name, a valid email and a line about the problem.';
-        note.className = 'form-note is-error';
-        var firstError = form.querySelector('.field.has-error input, .field.has-error textarea');
-        if (firstError) firstError.focus();
+        setNote('Add your name, a valid email, a mobile number and a line about the problem.', 'error');
+        var firstInvalid = form.querySelector('.field.has-error input, .field.has-error textarea');
+        if (firstInvalid) firstInvalid.focus();
         return;
       }
-      window.location.href = mailto(v);
-      note.className = 'form-note is-ok';
-      note.innerHTML = 'Your email app should open with the enquiry written. If it does not, write to <a href="mailto:' + email + '">' + email + '</a> directly.';
+
+      form.dataset.submitting = '1';
+      if (submit) {
+        submit.disabled = true;
+        submit.textContent = 'Sending…';
+      }
+
+      try {
+        var response = await fetch('/api/public/enquiry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: v.name,
+            business: v.company,
+            mobile: v.phone,
+            email: v.email,
+            interest: v.interest,
+            data_place: v.data,
+            message: v.message,
+            website: v.website,
+            elapsed_ms: Math.round(
+              ((window.performance && performance.now) ? performance.now() : Date.now()) - mountedAt
+            )
+          })
+        });
+
+        if (response.ok) {
+          showSuccess();
+          return;
+        }
+
+        var payload = null;
+        try {
+          payload = await response.json();
+        } catch (error) {
+          payload = null;
+        }
+
+        if (response.status === 422 && payload && payload.error && payload.error.details) {
+          payload.error.details.forEach(function (detail) {
+            var selector = ERROR_FIELDS[detail.field];
+            if (selector) markField(selector, false);
+          });
+          setNote(payload.error.message || 'Please check the highlighted fields.', 'error');
+        } else if (response.status === 429) {
+          setNote('Too many enquiries from this connection. Email or WhatsApp us instead — the links below work.', 'error');
+        } else {
+          setNote('The form could not be sent. Use email or WhatsApp below — your details are still here.', 'error');
+        }
+      } catch (error) {
+        setNote('Network error. Email or WhatsApp us instead — the links below work.', 'error');
+      } finally {
+        form.dataset.submitting = '0';
+        if (submit) {
+          submit.disabled = false;
+          submit.innerHTML = 'Send the enquiry <span aria-hidden="true">→</span>';
+        }
+      }
     });
   }
 
@@ -805,6 +1077,10 @@
     buildSectors();
     buildStacks();
     buildProcess();
+    buildOutcomes();
+    buildProof();
+    buildEngagement();
+    buildFaq();
     buildContact();
     initEstimate();
     initRooms();

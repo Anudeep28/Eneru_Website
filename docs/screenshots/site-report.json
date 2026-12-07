@@ -8,6 +8,10 @@
     "site-05-stack.png",
     "site-06-process.png",
     "site-07-contact.png",
+    "site-proof.png",
+    "site-engagement.png",
+    "site-faq.png",
+    "site-enquiry-success.png",
     "site-model-average.png",
     "site-model-line-item.png",
     "site-model-memorised.png",
@@ -16,11 +20,15 @@
     "site-tablet-model.png",
     "site-tablet-capabilities.png",
     "site-tablet-contact.png",
+    "site-tablet-proof.png",
+    "site-tablet-faq.png",
     "site-mobile-arrival.png",
     "site-mobile-menu.png",
     "site-mobile-model.png",
     "site-mobile-capabilities.png",
-    "site-mobile-contact.png"
+    "site-mobile-contact.png",
+    "site-mobile-proof.png",
+    "site-mobile-faq.png"
   ],
   "checks": [
     [
@@ -80,6 +88,49 @@
       true
     ],
     [
+      "three outcome lines in the hero",
+      true,
+      "3"
+    ],
+    [
+      "hero has two CTAs (no third action)",
+      true,
+      "2 actions"
+    ],
+    [
+      "primary CTA falls back safely while WhatsApp is unset",
+      true,
+      "#contact"
+    ],
+    [
+      "WhatsApp fallback hidden while unset",
+      true
+    ],
+    [
+      "task-first navigation labels",
+      true
+    ],
+    [
+      "proof band: three evidence cards",
+      true
+    ],
+    [
+      "proof band: five deliverables",
+      true
+    ],
+    [
+      "engagement band: three steps",
+      true
+    ],
+    [
+      "FAQ lists six questions",
+      true
+    ],
+    [
+      "two editorial bands present",
+      true
+    ],
+    [
       "chapter 1 heading visible",
       true
     ],
@@ -105,6 +156,33 @@
     ],
     [
       "chapter 7 heading visible",
+      true
+    ],
+    [
+      "proof band heading visible",
+      true
+    ],
+    [
+      "FAQ item opens with an answer",
+      true,
+      "257 chars"
+    ],
+    [
+      "enquiry form posts to the public API",
+      true,
+      "HTTP 201"
+    ],
+    [
+      "enquiry shows a success panel",
+      true
+    ],
+    [
+      "website enquiry appeared in the CRM as a lead",
+      true,
+      "{\"login\":200,\"found\":true,\"deleted\":true}"
+    ],
+    [
+      "QA lead removed after the test",
       true
     ],
     [
@@ -208,6 +286,25 @@
     "stackItems": 8,
     "sectors": 6,
     "steps": 6,
+    "outcomes": 3,
+    "heroActions": 2,
+    "primaryCta": {
+      "href": "#contact",
+      "label": "Start a conversation →"
+    },
+    "whatsappFallbackHidden": true,
+    "proofCards": 3,
+    "deliverables": 5,
+    "engagementSteps": 3,
+    "faqItems": 6,
+    "bands": 2,
+    "navLabels": [
+      "How we estimate",
+      "What we build",
+      "Where it helps",
+      "Proof",
+      "How we work"
+    ],
     "stairTitle": "Intelligence,engineered.",
     "fontsReady": "loaded",
     "montserrat": true,

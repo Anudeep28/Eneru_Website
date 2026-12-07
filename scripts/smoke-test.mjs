@@ -428,6 +428,54 @@ async function main() {
     });
     assert(afterLogout.status === 401, `dashboard after logout expected 401, got ${afterLogout.status}`);
     pass('logout invalidates the session');
+
+    /* ---------------- public website enquiry → CRM lead ---------------- */
+    const enquiryPayload = {
+      name: 'Website Lead Smoke',
+      business: 'Smoke Web Co',
+      mobile: '9876500100',
+      email: 'web-lead@example.com',
+      interest: 'RAG / knowledge assistant',
+      data_place: 'Documents, PDFs, manuals',
+      message: 'Smoke test enquiry — please ignore.',
+      website: '',
+      elapsed_ms: 5000
+    };
+    const enquiry = await request('/api/public/enquiry', { method: 'POST', body: enquiryPayload, csrf: false });
+    assert(enquiry.status === 201 && enquiry.json.ok === true, `enquiry expected 201, got ${enquiry.status}`);
+    const second = await request('/api/public/enquiry', {
+      method: 'POST',
+      body: { ...enquiryPayload, message: 'Second smoke message — should append.' },
+      csrf: false
+    });
+    assert(second.status === 200 && second.json.duplicate === true, 'repeat enquiry was not deduped');
+    const invalidEnquiry = await request('/api/public/enquiry', {
+      method: 'POST',
+      body: { name: 'x' },
+      csrf: false
+    });
+    assert(invalidEnquiry.status === 422, `invalid enquiry expected 422, got ${invalidEnquiry.status}`);
+    const honeypot = await request('/api/public/enquiry', {
+      method: 'POST',
+      body: { ...enquiryPayload, mobile: '9876500102', email: 'bot@example.com', website: 'http://spam.example' },
+      csrf: false
+    });
+    assert(honeypot.status === 200, 'honeypot submission should answer 200');
+
+    // The public endpoint needs no session; log back in only to inspect the lead.
+    const relogin = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'smoke@example.com', password: 'SmokePass123' }
+    });
+    assert(relogin.status === 200, 'relogin for enquiry verification failed');
+    const leads = await request('/api/clients?status=lead');
+    const lead = leads.json.clients.find((item) => item.mobile === enquiryPayload.mobile);
+    assert(lead && lead.lead_source === 'Website', 'website enquiry did not become a Website lead');
+    assert(lead.next_follow_up_at, 'website lead has no follow-up timestamp');
+    const leadDetail = await request(`/api/clients/${lead.id}`);
+    assert((leadDetail.json.notifications || []).length === 0, 'website lead unexpectedly triggered notifications');
+    assert((leadDetail.json.services || []).length === 0, 'website lead unexpectedly has services');
+    pass('public website enquiry becomes a Website lead (deduped, no messages sent)');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await closePool().catch(() => {});

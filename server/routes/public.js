@@ -1,14 +1,35 @@
 import express from 'express';
-import { asyncRoute, rateLimit } from '../lib/http.js';
+import { asyncRoute, rateLimit, clientIp } from '../lib/http.js';
+import { query, queryOne, transaction } from '../db.js';
+import { parse, websiteEnquirySchema } from '../lib/validation.js';
+import {
+  insertClientRecord,
+  firstFollowUpFor,
+  recordLeadCreated,
+  websiteLeadNotes
+} from '../lib/leads.js';
 import { getQuoteDataByToken } from '../lib/quote-data.js';
 import { getSettings } from '../lib/settings.js';
+import { logActivity } from '../lib/activity.js';
+import { sendEmail } from '../providers/email.js';
 import { renderQuoteHtml, buildQuotePdf } from '../lib/quote-document.js';
+import config from '../config.js';
 
 const quoteLimiter = rateLimit({
   windowMs: 60_000,
   max: 60,
   keyFn: (req) => `quote:${req.ip}`,
   message: 'Too many quotation requests. Please try again in a minute.'
+});
+
+// Public enquiry is unauthenticated: keep the cap tight and friendly.
+// In development/test the cap is relaxed so repeat browser QA runs do not
+// trip the limiter; production keeps the real 5-per-10-minutes limit.
+const enquiryLimiter = rateLimit({
+  windowMs: 10 * 60_000,
+  max: config.isProduction ? 5 : 100,
+  keyFn: (req) => `enquiry:${clientIp(req)}`,
+  message: 'Too many enquiries from this connection. Please try again in a few minutes, or email us directly.'
 });
 
 function notFoundPage() {
@@ -44,6 +65,130 @@ apiPublicRouter.get(
         website: settings.business.website
       }
     });
+  })
+);
+
+/**
+ * POST /api/public/enquiry — the website's enquiry form.
+ *
+ * The enquiry becomes a real `lead` in the CRM (status 'lead', source
+ * 'Website'), so the existing pipeline + follow-up reminders take over.
+ * No messages are sent to the enquirer here; the owner gets one alert email.
+ * Abuse controls: per-IP rate limit, honeypot field and a submit-timing gate.
+ */
+apiPublicRouter.post(
+  '/enquiry',
+  enquiryLimiter,
+  asyncRoute(async (req, res) => {
+    const payload = parse(websiteEnquirySchema, req.body);
+
+    // Bots only: pretend success so they do not learn the field was a trap.
+    if (payload.website) return res.json({ ok: true });
+    if (payload.elapsed_ms < 1200) return res.json({ ok: true });
+
+    // Cheap same-origin check when the browser sends an Origin header at all.
+    const origin = req.headers.origin;
+    if (origin) {
+      let originHost = null;
+      try {
+        originHost = new URL(origin).host;
+      } catch {
+        originHost = null;
+      }
+      if (!originHost || originHost !== req.headers.host) {
+        return res.status(403).json({ error: { code: 'forbidden', message: 'Request origin does not match this site.' } });
+      }
+    }
+
+    const settings = await getSettings({ fresh: true });
+    const digits = payload.mobile.replace(/\D/g, '');
+    const notes = websiteLeadNotes(payload);
+
+    // One person, one open lead: a second enquiry within a day appends context
+    // instead of creating a duplicate in the pipeline.
+    const existing = await queryOne(
+      `SELECT id, name
+         FROM clients
+        WHERE status IN ('lead', 'active')
+          AND (regexp_replace(mobile, '\\D', '', 'g') = $1 OR lower(coalesce(email, '')) = lower($2))
+          AND created_at > now() - interval '24 hours'
+        ORDER BY created_at DESC
+        LIMIT 1`,
+      [digits, payload.email]
+    );
+
+    if (existing) {
+      await query(
+        `UPDATE clients
+            SET notes = COALESCE(NULLIF(notes, '') || E'\\n\\n', '') || $2,
+                updated_at = now()
+          WHERE id = $1`,
+        [existing.id, `[Website follow-up]\n${notes}`]
+      );
+      await logActivity({
+        clientId: existing.id,
+        entityType: 'client',
+        entityId: existing.id,
+        action: 'lead.updated',
+        message: `Website enquiry from ${existing.name} matched an existing lead — note appended, no duplicate created.`,
+        meta: { source: 'Website', duplicate: true }
+      });
+      return res.json({ ok: true, duplicate: true });
+    }
+
+    const client = await transaction(async (tx) => {
+      const created = await insertClientRecord(tx, {
+        name: payload.name,
+        businessName: payload.business || '',
+        mobile: payload.mobile,
+        email: payload.email,
+        address: null,
+        notes,
+        nextMeetingAt: null,
+        createdBy: null,
+        status: 'lead',
+        leadSource: 'Website',
+        followUpAt: await firstFollowUpFor(settings)
+      });
+      await recordLeadCreated(tx, created, {
+        source: 'Website',
+        message: `Website enquiry from ${created.name}${created.business_name ? ` (${created.business_name})` : ''} — follow-up reminders started.`
+      });
+      return created;
+    });
+
+    // Alert the owner (best effort — a mail failure must never lose the lead).
+    const alertTo = settings.business.email;
+    if (alertTo) {
+      try {
+        await sendEmail({
+          to: alertTo,
+          subject: `New website lead — ${client.name}`,
+          text: [
+            `New enquiry from the website (${config.appUrl}).`,
+            '',
+            `Name: ${client.name}`,
+            client.business_name ? `Business: ${client.business_name}` : '',
+            `Mobile: ${client.mobile}`,
+            `Email: ${client.email || '—'}`,
+            `Interest: ${payload.interest || '—'}`,
+            `Data: ${payload.data_place || '—'}`,
+            '',
+            'Problem:',
+            payload.message,
+            '',
+            `Open in the CRM: ${config.appUrl}/app#/clients/${client.id}`
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          replyTo: client.email || undefined
+        });
+      } catch (error) {
+        console.error('[enquiry] owner alert failed:', error.message);
+      }
+    }
+
+    res.status(201).json({ ok: true, duplicate: false });
   })
 );
 

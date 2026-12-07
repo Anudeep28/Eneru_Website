@@ -22,6 +22,7 @@ import { getSettings } from '../lib/settings.js';
 import { ensureQuoteIdentity } from '../lib/quote-data.js';
 import { queueWelcomeNotifications, queueCompletionNotifications, queueThankYouNotifications, queueQuoteUpdateNotifications, quoteUrl } from '../lib/notify.js';
 import { sendReminderDigestNow, reminderSettings, nextNudgeAt } from '../lib/reminders.js';
+import { insertClientRecord, firstFollowUpFor } from '../lib/leads.js';
 import { formatDateTime, formatDate, daysUntil } from '../lib/util.js';
 
 const clientsRouter = express.Router();
@@ -280,32 +281,24 @@ clientsRouter.post(
     const isLead = data.status === 'lead';
     // Snapping a new lead's first nudge to the team's send hour (default 10:00
     // IST) keeps follow-ups out of the middle of the night.
-    const team = isLead ? reminderSettings(await getSettings({ fresh: true })) : null;
+    const followUpAt = isLead
+      ? data.next_follow_up_at ?? (await firstFollowUpFor(await getSettings({ fresh: true })))
+      : null;
 
     const client = await transaction(async (tx) => {
-      const { rows } = await tx(
-        `INSERT INTO clients (name, business_name, mobile, email, address, notes,
-                              next_meeting_at, created_by, status, lead_source, next_follow_up_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         RETURNING *`,
-        [
-          data.name,
-          data.business_name || '',
-          data.mobile,
-          data.email || null,
-          data.address ?? null,
-          data.notes ?? null,
-          data.next_meeting_at ?? null,
-          req.user.id,
-          isLead ? 'lead' : 'active',
-          isLead ? (data.lead_source ?? null) : null,
-          isLead
-            ? data.next_follow_up_at ??
-              nextNudgeAt({ intervalDays: team.intervalDays, hour: team.hour, utcOffset: team.utcOffset }).toISOString()
-            : null
-        ]
-      );
-      const created = rows[0];
+      const created = await insertClientRecord(tx, {
+        name: data.name,
+        businessName: data.business_name,
+        mobile: data.mobile,
+        email: data.email,
+        address: data.address,
+        notes: data.notes,
+        nextMeetingAt: data.next_meeting_at,
+        createdBy: req.user.id,
+        status: isLead ? 'lead' : 'active',
+        leadSource: isLead ? data.lead_source : null,
+        followUpAt
+      });
       let sortOrder = 10;
       for (const service of data.services) {
         await insertService(tx, created.id, service, sortOrder);

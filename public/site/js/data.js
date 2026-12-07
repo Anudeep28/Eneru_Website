@@ -291,11 +291,131 @@ window.ENERU_DATA = {
     ]
   },
 
+  /* Homepage outcome lines — the visitor's questions answered in one scan. */
+  outcomes: [
+    'Answers from your own documents',
+    'Automates the repetitive queue',
+    'Ships inside your product'
+  ],
+
+  /* Proof band. Ships as evidence of method, not client claims — replace or
+     extend with permissioned case studies when you have them. */
+  proof: {
+    kicker: 'Evidence, not adjectives',
+    title: 'How we prove it works before you pay for it.',
+    intro:
+      'We do not publish client names without permission. What we can show is how a build is de-risked before you commit to one.',
+    evidence: [
+      {
+        tag: '01 / Evaluation',
+        title: 'A test set before a launch date',
+        body:
+          'A golden question set, regression runs and refusal tests. The evaluation report is handed over with the build, so “it works” is a number you can check.'
+      },
+      {
+        tag: '02 / Grounding',
+        title: 'Answers you can check',
+        body:
+          'Retrieval with permissions, citations and freshness checks — the model answers from your sources, not from its memory of the internet.'
+      },
+      {
+        tag: '03 / Handover',
+        title: 'Yours to run',
+        body:
+          'Source code, architecture notes, a deployment runbook and a handover session. It runs on your systems, in your accounts.'
+      }
+    ],
+    deliverables: [
+      'Source code',
+      'Architecture notes',
+      'Evaluation report',
+      'Deployment runbook',
+      'Handover session'
+    ],
+    cta: { label: 'Ask for the case pack', href: '#contact' }
+  },
+
+  /* Optional, permissioned client cases. Shape:
+     { sector, problem, build, outcome, duration, permissioned: true }
+     Leave empty to hide the grid. Never invent client names or numbers. */
+  caseStudies: [],
+
+  /* Commercial model band. Numbers stay hidden until you enable pricing. */
+  engagement: {
+    kicker: 'Commercial model',
+    title: 'One build. One quote. Yours.',
+    intro:
+      'No subscription, no per-seat pricing, no “platform fee”. We scope the work, fix a price, build it and hand it over.',
+    steps: [
+      {
+        n: '01',
+        title: 'Scoping sprint',
+        body:
+          'A short, fixed-fee engagement. You get a written scope, an architecture, an estimate range and a fixed build quote before committing to a build.'
+      },
+      {
+        n: '02',
+        title: 'Fixed build quote',
+        body:
+          'Scope, milestones, dates and price agreed up front. If the scope changes, we re-quote before doing the work — not after.'
+      },
+      {
+        n: '03',
+        title: 'Build & handover',
+        body:
+          'Deployed on your systems, with source, documentation and a handover session. You keep what we build.'
+      }
+    ],
+    included: [
+      'Custom scope',
+      'One fixed price',
+      'Deployed on your infrastructure',
+      'Source + documentation',
+      'No subscription or per-seat pricing'
+    ],
+    pricing: {
+      enabled: false,
+      scoping: '',
+      buildsFrom: '',
+      note: ''
+    }
+  },
+
+  faq: [
+    {
+      q: 'What does a custom build cost?',
+      a: 'It depends on the scope, so we do not publish a price list. We start with a short scoping sprint at a fixed fee. From it you get a written scope, an architecture, an estimate range and a fixed build quote. You approve the quote before any build work starts.'
+    },
+    {
+      q: 'How long does it take?',
+      a: 'Most of our builds run four to ten weeks. Scoping is days, not months, and you see working software early — a thin end-to-end slice on your own data before the full build.'
+    },
+    {
+      q: 'Where does our data live?',
+      a: 'Wherever you need it: your cloud, your servers, or a dedicated environment we set up for you. We do not train shared models on your data, access is limited to the people doing the work, and anything sensitive is covered by an NDA.'
+    },
+    {
+      q: 'What if the prototype does not work?',
+      a: 'That is exactly what the scoping sprint and the evaluation set are for. If the numbers do not support the use case, we say so and you stop after the sprint — no build contract. Every engagement has a written definition of done and an evaluation before launch.'
+    },
+    {
+      q: 'Who maintains it after launch?',
+      a: 'You own the build: source code, architecture notes and a deployment runbook are handed over. A support window is agreed in the proposal. There is no subscription and no lock-in.'
+    },
+    {
+      q: 'Can you work with our existing stack and team?',
+      a: 'Yes. We work inside your codebase, behind your authentication and on your infrastructure. If you have an in-house team, we can pair with them during the build or hand over fully at the end.'
+    }
+  ],
+
   contact: {
     email: 'bhagyashree@eneruopc.in',
     site: 'eneruopc.in',
     siteUrl: 'https://www.eneruopc.in',
     phone: '',
+    // Set to the published WhatsApp number in international format without
+    // punctuation, e.g. '9198XXXXXXXX'. While empty, the primary CTA falls
+    // back to the enquiry form (no broken wa.me link is ever rendered).
     whatsapp: '',
     location: 'India · replies within one working day'
   },

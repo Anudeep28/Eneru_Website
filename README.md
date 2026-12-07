@@ -78,17 +78,30 @@ A hand-built, dependency-free 3D site: one WebGL canvas behind seven scroll chap
 | **06 Process** | The six-step engagement pipeline, with a signal travelling along it, and the commercial model: custom scope, one fixed quote, deployed on your systems, no subscription. |
 | **07 Contact** | A portal behind the enquiry form. |
 
+*Between the chapters:* a **Proof** band (evidence of method + what you get), a **Commercial model** band (scoping sprint → fixed build quote → build & handover, no subscription) and a **FAQ** section. These are DOM-only sections: they do not change the seven 3D rooms or the chapter rail.
+
 Details worth knowing:
 
 * **Login is in the top-right corner** of the header (and in the mobile menu) and points at `/login`.
-* **Play the tour** in the hero auto-advances the chapters like a presentation; scrolling, a key press or Esc stops it.
+* **Play the tour** lives in the footer (and the mobile menu); it auto-advances the chapters like a presentation — scrolling, a key press or Esc stops it.
 * **Drag to look around**; scroll or use arrow keys to travel. The rail on the right tracks the chapter.
 * Select 3D objects (crystal faces, chips) with the mouse — every object is also available in the page interface, so nothing depends on hitting a 3D target. The use-case chapter's glyph rain is ambient; use its list.
-* Deep links: `?room=0…6` opens a chapter directly.
+* **The primary CTA is WhatsApp-first** when a number is configured; until then it falls back to the enquiry form, so no broken link is ever published.
+* Deep links: `?room=0…6` opens a chapter directly; `#proof`, `#engagement` and `#faq` jump to the sections between chapters.
 * No-WebGL, JS-off and reduced-motion visitors still get readable chapters; all content is in the DOM.
 * The site has **no inline scripts**, so the app's strict Content-Security-Policy applies unchanged.
 
-The chapter copy, capabilities, stack, use cases and process steps live in `public/site/js/data.js`. Edit that one file to change what the site says; the interface and the 3D world both read from it.
+The chapter copy, capabilities, stack, use cases, process, proof band, commercial model, FAQ and contact details all live in `public/site/js/data.js`. Edit that one file to change what the site says; the interface and the 3D world both read from it.
+
+**Set the WhatsApp number** in `data.js` → `contact.whatsapp` (international format, digits only, e.g. `9198…`). While it is empty the site shows the form CTA and hides WhatsApp links. Also set the business phone in **CRM → Settings → Business profile** so quotations match.
+
+### How a website enquiry reaches you
+
+1. The visitor submits the form (name, mobile, email, capability, where the data lives, the problem).
+2. The site posts it to `POST /api/public/enquiry` — rate-limited, honeypot-protected and de-duplicated.
+3. It becomes a **lead in the CRM** (`status: lead`, source `Website`, follow-up scheduled in the configured 10:00 IST window) and appears in the lead pipeline.
+4. You get one alert email when email delivery is configured (preview mode logs it instead). No automatic message is sent to the enquirer, and no quotation is created until you confirm the lead.
+5. A second enquiry from the same person within 24 hours is appended to the existing lead instead of creating a duplicate.
 
 ---
 
@@ -121,6 +134,7 @@ The chapter copy, capabilities, stack, use cases and process steps live in `publ
 | --- | --- |
 | ![Arrival](docs/screenshots/site-01-arrival.png) | ![The model](docs/screenshots/site-model-line-item.png) |
 | ![Capabilities](docs/screenshots/site-03-capabilities.png) | ![Contact](docs/screenshots/site-07-contact.png) |
+| ![Proof band](docs/screenshots/site-proof.png) | ![Commercial model](docs/screenshots/site-engagement.png) |
 
 ---
 
@@ -229,11 +243,11 @@ For a hosted database, use the provider's automated backups and point `DATABASE_
 npm test
 ```
 
-Creates a throwaway `eneru_crm_test` database, applies the schema, boots the app on a random port and checks 28 behaviours: auth/CSRF, client + quote creation, welcome & completion messages on both channels, the automatic thank-you note when the last work item is finished (including direct client completion), PDF/HTML quotation, dashboard, usage maths, tax, catalogue management, history and logout. The test database is removed afterwards and real data is untouched.
+Creates a throwaway `eneru_crm_test` database, applies the schema, boots the app on a random port and checks 29 behaviours: auth/CSRF, client + quote creation, welcome & completion messages on both channels, the automatic thank-you note when the last work item is finished (including direct client completion), PDF/HTML quotation, dashboard, usage maths, tax, catalogue management, history, logout, and the public website enquiry → Website lead flow (validation, de-duplication, no messages sent). The test database is removed afterwards and real data is untouched.
 
 Development helpers (need Chrome installed):
 
-* `npm run qa:site` — loads the website in headless Chrome at desktop/tablet/mobile, checks WebGL, the presentation tour, the model-fit slider, the capability dialog, the login hand-off and layout overflow, and refreshes `docs/screenshots/site-*.png` + `site-report.json`.
+* `npm run qa:site` — loads the website in headless Chrome at desktop/tablet/mobile, checks WebGL, the tour, the estimate example, the new proof/commercial/FAQ sections, and submits a real enquiry end-to-end (then removes the QA lead through the authenticated API). Refreshes `docs/screenshots/site-*.png` + `site-report.json`.
 * `node scripts/crm-qa.mjs` — signs in, visits every CRM screen at desktop/tablet/mobile, checks branding, console errors and overflow, and refreshes `docs/screenshots/*.png` + `report.json`.
 * `node scripts/ui-smoke.mjs` — drives a real browser through client creation, notification delivery and service completion (needs Chrome on `--remote-debugging-port=9222`).
 * `node scripts/cdp-screenshots.mjs` — CDP-based capture alternative for the CRM screens.
@@ -247,11 +261,11 @@ Development helpers (need Chrome installed):
 ```
 public/
   site/                 the public 3D website (eneruopc.in)
-    index.html          seven chapters, dialogs, enquiry form
+    index.html          seven chapters, proof/engagement bands, FAQ, enquiry form
     css/site.css        design system, layout, responsive, reduced motion, print
-    js/data.js          capabilities, stack, use cases, process, quote, contact
+    js/data.js          capabilities, stack, use cases, process, proof, FAQ, contact
     js/stage.js         Three.js world: seven rooms, geometry, textures, camera
-    js/main.js          DOM population, dialogs, estimate example, tour, form
+    js/main.js          DOM population, dialogs, estimate example, tour, enquiry form
     vendor/three.min.js Three.js (MIT)
     assets/fonts        Montserrat + Cormorant Garamond (OFL)
   app.html / login.html the CRM shell and sign-in page
@@ -263,10 +277,11 @@ server/
   setup.js              migrations, catalogue, defaults, first admin
   seed-demo.js          realistic sample data for an AI studio
   migrations/           versioned SQL schema
-  routes/               auth, clients, services, software, dashboard,
-                        usage, notifications, settings, public quotes
-  lib/                  auth, validation, settings, quote data, notifications,
-                        activity, HTTP helpers, quotation HTML/PDF renderer
+  routes/               auth, clients, services, software, task checklists,
+                        purchases, dashboard, usage, notifications, settings,
+                        public quotes + website enquiry
+  lib/                  auth, validation, settings, leads, quote data,
+                        notifications, activity, HTTP helpers, quotation renderer
   providers/            email (SMTP/Resend) and WhatsApp (Cloud/Twilio/link)
 scripts/                db start/stop, smoke tests, screenshot + site QA
 deploy/                 systemd unit, nginx configs, backup script
@@ -295,7 +310,7 @@ Stack: Node.js 22, Express 4, PostgreSQL 17, vanilla ES modules (no build step),
 * Meta WhatsApp Cloud API requires a verified business and approved templates; Twilio's sandbox is easier for trials. Preview/one-tap mode needs no API approval.
 * Amounts are in INR; the interface timezone is Asia/Kolkata.
 * Bulk “Mark client completed” archives remaining work without sending per-service completion messages.
-* The website's contact form opens the visitor's email app (`mailto:`) — it does not store enquiries on the server. If you later want an enquiry inbox, that is a small addition, not a redesign.
+* The website's contact form creates a **lead in the CRM** through `POST /api/public/enquiry`. It is a public endpoint, so it is rate-limited (5 per 10 minutes per IP in production), honeypot-protected and de-duplicated; owner alert emails are best-effort and never block the lead. `mailto:` and WhatsApp remain available as fallbacks.
 
 ---
 

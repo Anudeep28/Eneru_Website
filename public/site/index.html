@@ -62,11 +62,11 @@
     </a>
 
     <nav class="topnav" aria-label="Primary">
-      <a href="#model" data-nav="1">The model</a>
-      <a href="#capabilities" data-nav="2">Capabilities</a>
-      <a href="#sectors" data-nav="3">Use cases</a>
-      <a href="#stack" data-nav="4">Stack</a>
-      <a href="#process" data-nav="5">Process</a>
+      <a href="#model" data-nav="1">How we estimate</a>
+      <a href="#capabilities" data-nav="2">What we build</a>
+      <a href="#sectors" data-nav="3">Where it helps</a>
+      <a href="#proof">Proof</a>
+      <a href="#process" data-nav="5">How we work</a>
     </nav>
 
     <div class="topbar-actions">
@@ -85,15 +85,15 @@
 
   <div class="mobile-menu" id="mobile-menu" hidden>
     <nav aria-label="Mobile primary">
-      <a href="#arrival"><span>01</span>Arrival</a>
-      <a href="#model"><span>02</span>The model</a>
-      <a href="#capabilities"><span>03</span>Capabilities</a>
-      <a href="#sectors"><span>04</span>Use cases</a>
-      <a href="#stack"><span>05</span>Stack</a>
-      <a href="#process"><span>06</span>Process</a>
-      <a href="#contact"><span>07</span>Contact</a>
+      <a href="#capabilities"><span>01</span>What we build</a>
+      <a href="#model"><span>02</span>How we estimate</a>
+      <a href="#sectors"><span>03</span>Where it helps</a>
+      <a href="#proof"><span>04</span>Proof</a>
+      <a href="#process"><span>05</span>How we work</a>
+      <a href="#contact"><span>06</span>Contact</a>
     </nav>
     <a class="btn btn--violet" href="#contact">Start a conversation <span aria-hidden="true">→</span></a>
+    <button class="btn btn--ghost btn--wide" type="button" data-tour-start>Play the tour <span aria-hidden="true">▶</span></button>
     <a class="btn btn--ghost btn--wide" href="/login">Login to the CRM <span aria-hidden="true">→</span></a>
     <p class="mobile-menu__meta">Eneru · www.eneruopc.in<br><a href="mailto:bhagyashree@eneruopc.in">bhagyashree@eneruopc.in</a></p>
   </div>
@@ -124,11 +124,11 @@
           <p class="kicker">Eneru <i>·</i> AI systems studio <i>·</i> India</p>
           <h1 class="display display--hero" id="arrival-title">Intelligence,<br><em>engineered.</em></h1>
           <p class="lede">We design, train and ship AI that has to work on a Tuesday: assistants that answer from your own documents, models tuned to your language and format, and software where the intelligence is part of the product rather than a demo bolted onto it.</p>
-          <p class="lede lede--tight">Every build is custom. We write it for your requirement, quote it once, deploy it straight into your systems, and hand over the source. No subscription, no per-seat pricing, no lock-in.</p>
+          <p class="lede lede--tight">Custom AI software, scoped to your requirement — one fixed quote, deployed on your systems. No subscriptions.</p>
+          <ul class="outcomes" id="outcomes" aria-label="What we build"></ul>
           <div class="actions">
-            <a class="btn btn--violet" href="#capabilities">Explore capabilities <span aria-hidden="true">→</span></a>
-            <a class="btn btn--ghost" href="#contact">Start with your data <span aria-hidden="true">→</span></a>
-            <button class="btn btn--quiet" id="tour-play" type="button">Play the tour <span aria-hidden="true">▶</span></button>
+            <a class="btn btn--violet" id="primary-cta" href="#contact">Start a conversation <span aria-hidden="true">→</span></a>
+            <a class="btn btn--ghost" href="#model">How we estimate <span aria-hidden="true">→</span></a>
           </div>
           <p class="meta-line">Custom builds <i>·</i> Fixed quote <i>·</i> Deployed on your systems <i>·</i> No subscriptions</p>
 
@@ -147,6 +147,25 @@
         </div>
       </div>
       <p class="scroll-cue" aria-hidden="true"><span></span>Scroll to travel <i>·</i> drag to look</p>
+    </section>
+
+    <!-- ==================================================================
+         PROOF — evidence band (not a chapter; does not affect the 3D rooms)
+    =================================================================== -->
+    <section class="band band--proof" id="proof" aria-labelledby="proof-title">
+      <div class="band__inner">
+        <div class="band__head">
+          <p class="kicker" id="proof-kicker"></p>
+          <h2 class="display display--band" id="proof-title"></h2>
+          <p class="lede lede--short" id="proof-intro"></p>
+        </div>
+        <div class="proof-grid" id="proof-grid"></div>
+        <ul class="deliverables" id="proof-deliverables" aria-label="What you get"></ul>
+        <div class="case-grid" id="case-grid" hidden></div>
+        <div class="band__actions">
+          <a class="btn btn--ghost" id="proof-cta" href="#contact"></a>
+        </div>
+      </div>
     </section>
 
     <!-- ==================================================================
@@ -275,6 +294,22 @@
     </section>
 
     <!-- ==================================================================
+         ENGAGEMENT — commercial model band (not a chapter)
+    =================================================================== -->
+    <section class="band band--engagement" id="engagement" aria-labelledby="engagement-title">
+      <div class="band__inner">
+        <div class="band__head">
+          <p class="kicker" id="engagement-kicker"></p>
+          <h2 class="display display--band" id="engagement-title"></h2>
+          <p class="lede lede--short" id="engagement-intro"></p>
+        </div>
+        <ol class="engagement-steps" id="engagement-steps"></ol>
+        <ul class="included" id="engagement-included" aria-label="What's included"></ul>
+        <div class="pricing" id="engagement-pricing" hidden></div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
          07 · CONTACT
     =================================================================== -->
     <section class="chapter chapter--contact" id="contact" data-room="6" aria-labelledby="contact-title">
@@ -297,12 +332,12 @@
         <form class="enquiry" id="enquiry" novalidate>
           <p class="form-kicker">Enquiry <i>·</i> no obligation</p>
           <div class="field-row">
-            <label class="field"><span>Name</span><input type="text" id="f-name" name="name" autocomplete="name" required></label>
+            <label class="field"><span>Name <i>(required)</i></span><input type="text" id="f-name" name="name" autocomplete="name" required></label>
             <label class="field"><span>Company</span><input type="text" id="f-company" name="company" autocomplete="organization"></label>
           </div>
           <div class="field-row">
-            <label class="field"><span>Email</span><input type="email" id="f-email" name="email" autocomplete="email" required></label>
-            <label class="field"><span>Phone <i>(optional)</i></span><input type="tel" id="f-phone" name="phone" autocomplete="tel"></label>
+            <label class="field"><span>Email <i>(required)</i></span><input type="email" id="f-email" name="email" autocomplete="email" required></label>
+            <label class="field"><span>Mobile / WhatsApp <i>(required)</i></span><input type="tel" id="f-phone" name="phone" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" required></label>
           </div>
           <div class="field-row">
             <label class="field"><span>What should it do?</span>
@@ -328,13 +363,37 @@
               </select>
             </label>
           </div>
-          <label class="field"><span>Describe the problem</span><textarea id="f-message" name="message" rows="3" required placeholder="Who does this work today? How long does it take, and what goes wrong when it does?"></textarea></label>
-          <div class="form-actions">
-            <button class="btn btn--violet btn--wide" type="submit">Send the enquiry <span aria-hidden="true">→</span></button>
-            <a class="btn btn--ghost btn--wide" href="mailto:bhagyashree@eneruopc.in" id="mail-link">Open in email instead <span aria-hidden="true">→</span></a>
+          <label class="field"><span>Describe the problem <i>(required)</i></span><textarea id="f-message" name="message" rows="3" required placeholder="Who does this work today? How long does it take, and what goes wrong when it does?"></textarea></label>
+          <div class="hp-field" aria-hidden="true">
+            <label>Leave this empty<input type="text" id="f-website" name="website" tabindex="-1" autocomplete="off"></label>
           </div>
-          <p class="form-note" id="form-note" role="status" aria-live="polite">The button opens your email app with the enquiry already written. Nothing is stored on this site.</p>
+          <div class="form-actions">
+            <button class="btn btn--violet btn--wide" type="submit" id="enquiry-submit">Send the enquiry <span aria-hidden="true">→</span></button>
+            <a class="btn btn--ghost btn--wide" href="mailto:bhagyashree@eneruopc.in" id="mail-link">Open in email instead <span aria-hidden="true">→</span></a>
+            <a class="btn btn--ghost btn--wide" id="whatsapp-link" href="#contact" hidden target="_blank" rel="noopener">Message on WhatsApp <span aria-hidden="true">→</span></a>
+          </div>
+          <p class="form-consent">By sending this you agree to be contacted about your enquiry. We don’t share your details.</p>
+          <p class="form-note" id="form-note" role="status" aria-live="polite">We reply within one working day. Nothing is sent to third parties.</p>
+
+          <div class="enquiry-success" id="form-success" role="status" tabindex="-1" hidden>
+            <p class="enquiry-success__title">Thanks — your enquiry is in.</p>
+            <p class="enquiry-success__body">It lands straight in our workspace as a lead. We reply within one working day, usually sooner.</p>
+            <div class="enquiry-success__actions">
+              <a class="btn btn--ghost" id="whatsapp-after" href="#contact" hidden target="_blank" rel="noopener">Continue on WhatsApp <span aria-hidden="true">→</span></a>
+              <button class="btn btn--quiet" type="button" id="enquiry-again">Send another enquiry</button>
+            </div>
+          </div>
         </form>
+      </div>
+    </section>
+
+    <!-- FAQ is a standalone section: it must not become a flex sibling of the
+         contact chapter (or it renders beside it instead of below). -->
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <div class="faq__inner">
+        <p class="kicker">Before you ask</p>
+        <h2 class="display display--band" id="faq-title">Questions we get asked.</h2>
+        <div class="faq__list" id="faq-list"></div>
       </div>
     </section>
   </main>
@@ -369,10 +428,11 @@
 
       <nav class="footer-col" aria-label="Explore">
         <p class="footer-title">Explore</p>
-        <a href="#model">The honest part</a>
-        <a href="#sectors">Use cases</a>
-        <a href="#stack">The stack</a>
-        <a href="#process">How it runs</a>
+        <a href="#capabilities">What we build</a>
+        <a href="#model">How we estimate</a>
+        <a href="#sectors">Where it helps</a>
+        <a href="#proof">Proof</a>
+        <a href="#process">How we work</a>
         <a href="#contact">Contact</a>
       </nav>
 
@@ -387,9 +447,12 @@
 
     <div class="footer-bottom">
       <p>© <span id="year">2026</span> Eneru OPC. All rights reserved.</p>
-      <div><a href="#arrival">Back to arrival ↑</a></div>
+      <div>
+        <button class="footer-tour" id="tour-play" type="button">Play the tour <span aria-hidden="true">▶</span></button>
+        <a href="#arrival">Back to arrival ↑</a>
+      </div>
     </div>
-    <p class="footer-notes">No client names, numbers or certifications are claimed on this page. Every engagement starts with a scoped discovery, and anything published with a client's permission is marked as such. Model names and frameworks are the trademarks of their owners. The quote is George E. P. Box's, usually remembered in its shorter form: all models are wrong, but some are useful.</p>
+    <p class="footer-notes">Client names, numbers and certifications are published only with permission — ask for the case pack, and we will share what we are allowed to. Every engagement starts with a scoped sprint and a fixed quote. Model names and frameworks are the trademarks of their owners. The quote is George E. P. Box’s, usually remembered as: all models are wrong, but some are useful.</p>
   </footer>
 
   <noscript>

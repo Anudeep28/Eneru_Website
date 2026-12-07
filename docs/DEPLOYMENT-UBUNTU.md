@@ -314,6 +314,8 @@ Open:
 
 Then, in the CRM: **Settings → Security** change the admin password, and **Settings → Business profile** check the business details.
 
+**Website form check (this release):** submit one real enquiry from the site, confirm it appears as a **lead** in the CRM (source `Website`, follow-up set), then delete that test lead. The form is a public endpoint, so production rate-limits it to 5 requests per 10 minutes per IP; the owner alert email is best-effort (preview mode only logs it). No database migration is required for this release — `npm run setup` is a no-op — but the service **must be restarted** after `git pull`.
+
 ---
 
 ## 9. Bring your existing data from the laptop (optional)

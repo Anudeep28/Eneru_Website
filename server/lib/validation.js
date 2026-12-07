@@ -268,6 +268,30 @@ export const notificationTestSchema = z.object({
   recipient: z.string().trim().min(3, 'Recipient is required.').max(200)
 });
 
+/**
+ * Public website enquiry. Intentionally separate from clientCreateSchema:
+ * the website collects a person + a problem, not services, status or pricing.
+ * Mobile is required so the enquiry can become a follow-up-able lead.
+ */
+export const websiteEnquirySchema = z.object({
+  name: text(120, 'Please tell us your name.').min(2, 'Please tell us your name.'),
+  business: optionalText(160),
+  mobile: phoneField,
+  email: z
+    .string({ required_error: 'Email is required.' })
+    .trim()
+    .min(1, 'Email is required.')
+    .refine((value) => isEmail(value), 'Please enter a valid email address.'),
+  interest: optionalText(120),
+  data_place: optionalText(120),
+  message: text(2000, 'Tell us a little about the problem.').min(5, 'Tell us a little about the problem.'),
+  // Honeypot: humans never see or fill this. Validated leniently so the route
+  // can answer 200 (and teach a bot nothing) instead of exposing a 422 trap.
+  website: z.string().max(500).optional().default(''),
+  // Milliseconds between form mount and submit; forms filled in under 1.2s are bots.
+  elapsed_ms: z.coerce.number().int().min(0).max(600000).optional().default(0)
+});
+
 /** Validate data and throw a friendly 422 with field-level details. */
 export function parse(schema, data) {
   const result = schema.safeParse(data ?? {});
