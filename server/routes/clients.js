@@ -14,7 +14,9 @@ import {
   purchaseInputSchema,
   purchaseUpdateSchema,
   taskInputSchema,
-  taskUpdateSchema
+  taskUpdateSchema,
+  journalInputSchema,
+  journalUpdateSchema
 } from '../lib/validation.js';
 import { requireAuth, uuidParam } from '../lib/middleware.js';
 import { logActivity, clientActivity } from '../lib/activity.js';
@@ -30,8 +32,9 @@ const servicesRouter = express.Router();
 const softwareRouter = express.Router();
 const tasksRouter = express.Router();
 const purchasesRouter = express.Router();
+const journalRouter = express.Router();
 
-for (const router of [clientsRouter, servicesRouter, softwareRouter, tasksRouter, purchasesRouter]) {
+for (const router of [clientsRouter, servicesRouter, softwareRouter, tasksRouter, purchasesRouter, journalRouter]) {
   router.use(requireAuth);
 }
 
@@ -105,6 +108,32 @@ async function loadServices(clientId) {
     row.tasks = list;
     row.task_count = list.length;
     row.task_done_count = list.filter((task) => task.done).length;
+  }
+
+  // Internal journal entries — newest first, capped per service so a long
+  // history cannot bloat the client-detail payload. The full list is fetched
+  // on demand when the notepad is expanded.
+  const { rows: journalRows } = await query(
+    `SELECT * FROM (
+       SELECT id, client_service_id, body, created_at, updated_at,
+              row_number() OVER (PARTITION BY client_service_id ORDER BY created_at DESC) AS rn
+       FROM service_journal
+       WHERE client_service_id = ANY($1::uuid[])
+     ) j
+     WHERE rn <= 20
+     ORDER BY created_at DESC`,
+    [rows.map((row) => row.id)]
+  );
+  const journalByService = new Map();
+  for (const entry of journalRows) {
+    if (!journalByService.has(entry.client_service_id)) journalByService.set(entry.client_service_id, []);
+    journalByService.get(entry.client_service_id).push(entry);
+  }
+  for (const row of rows) {
+    const list = journalByService.get(row.id) || [];
+    row.journal = list;
+    row.journal_count = list.length;
+    row.journal_last_at = list.length ? list[0].created_at : null;
   }
   return rows;
 }
@@ -1111,6 +1140,131 @@ async function loadTask(taskId) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Service journal — operator-only running notes, NEVER client-facing  */
+/* ------------------------------------------------------------------ */
+/* client_services.notes is CLIENT-FACING (printed on the quotation    */
+/* HTML and PDF). These entries are internal only and must never be    */
+/* selected by quote-data.js / quote-document.js / notify.js.          */
+
+journalRouter.get(
+  '/:serviceId',
+  uuidParam('serviceId'),
+  asyncRoute(async (req, res) => {
+    const work = await queryOne(
+      `SELECT id, service_name, client_id FROM client_services WHERE id = $1`,
+      [req.params.serviceId]
+    );
+    if (!work) throw notFound('That work item could not be found.');
+
+    const { rows } = await query(
+      `SELECT id, client_service_id, body, created_at, updated_at
+       FROM service_journal WHERE client_service_id = $1
+       ORDER BY created_at DESC`,
+      [work.id]
+    );
+    res.json({ entries: rows, count: rows.length });
+  })
+);
+
+journalRouter.post(
+  '/',
+  asyncRoute(async (req, res) => {
+    const data = parse(journalInputSchema, req.body);
+    const work = await queryOne(
+      `SELECT cs.id, cs.service_name, cs.client_id, c.name AS client_name
+       FROM client_services cs JOIN clients c ON c.id = cs.client_id WHERE cs.id = $1`,
+      [data.client_service_id]
+    );
+    if (!work) throw notFound('Pick the work item this note belongs to.');
+
+    const row = await queryOne(
+      `INSERT INTO service_journal (client_service_id, body)
+       VALUES ($1, $2) RETURNING id`,
+      [work.id, data.body]
+    );
+
+    // Deliberately logs the service, NOT the note body: the activity feed is
+    // visible in the app and the note content is private working detail.
+    await logActivity({
+      actorId: req.user.id,
+      clientId: work.client_id,
+      entityType: 'service_journal',
+      entityId: row.id,
+      action: 'journal.added',
+      message: `Added a working note to ${work.service_name} (${work.client_name}).`
+    });
+    res.status(201).json({ entry: await loadJournal(row.id), message: 'Note saved.' });
+  })
+);
+
+journalRouter.patch(
+  '/:id',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const data = parse(journalUpdateSchema, req.body);
+    const current = await queryOne(
+      `SELECT j.id, j.body, cs.client_id, cs.service_name, c.name AS client_name
+       FROM service_journal j
+       JOIN client_services cs ON cs.id = j.client_service_id
+       JOIN clients c ON c.id = cs.client_id
+       WHERE j.id = $1`,
+      [req.params.id]
+    );
+    if (!current) throw notFound('That note could not be found.');
+    if (data.body === undefined) throw badRequest('There is nothing to update.');
+
+    await query(`UPDATE service_journal SET body = $1, updated_at = now() WHERE id = $2`, [
+      data.body,
+      current.id
+    ]);
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.client_id,
+      entityType: 'service_journal',
+      entityId: current.id,
+      action: 'journal.updated',
+      message: `Edited a working note on ${current.service_name} (${current.client_name}).`
+    });
+    res.json({ entry: await loadJournal(current.id), message: 'Note updated.' });
+  })
+);
+
+journalRouter.delete(
+  '/:id',
+  uuidParam(),
+  asyncRoute(async (req, res) => {
+    const current = await queryOne(
+      `SELECT j.id, cs.client_id, cs.service_name, c.name AS client_name
+       FROM service_journal j
+       JOIN client_services cs ON cs.id = j.client_service_id
+       JOIN clients c ON c.id = cs.client_id
+       WHERE j.id = $1`,
+      [req.params.id]
+    );
+    if (!current) throw notFound('That note could not be found.');
+
+    await query('DELETE FROM service_journal WHERE id = $1', [current.id]);
+    await logActivity({
+      actorId: req.user.id,
+      clientId: current.client_id,
+      entityType: 'service_journal',
+      entityId: current.id,
+      action: 'journal.deleted',
+      message: `Deleted a working note from ${current.service_name} (${current.client_name}).`
+    });
+    res.json({ deleted: true, message: 'Note removed.' });
+  })
+);
+
+async function loadJournal(entryId) {
+  return queryOne(
+    `SELECT id, client_service_id, body, created_at, updated_at
+     FROM service_journal WHERE id = $1`,
+    [entryId]
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -1292,5 +1446,5 @@ purchasesRouter.get(
   })
 );
 
-export { servicesRouter, softwareRouter, tasksRouter, purchasesRouter };
+export { servicesRouter, softwareRouter, tasksRouter, purchasesRouter, journalRouter };
 export default clientsRouter;

@@ -1853,3 +1853,154 @@
 /* Short name headline: when a service has a short_name the header shows it
    bold and the full service name sits underneath in muted text. */
 .work-subtitle { margin: 1px 0 0; color: var(--muted); font-size: 11px; line-height: 1.35; }
+
+/* ------------------------------------------------------------------ */
+/* Service journal — internal working notes (operator-only)            */
+/* Styled to sit beside .tasks-block: same dashed separator, same      */
+/* compact type scale, collapsed by default.                            */
+/* ------------------------------------------------------------------ */
+
+.journal-block {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.journal-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 2px;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+.journal-head:hover { background: var(--surface-2); }
+.journal-head:focus-visible {
+  outline: 2px solid var(--accent, #3b82f6);
+  outline-offset: 1px;
+}
+
+.journal-chevron {
+  flex: none;
+  display: inline-flex;
+  transition: transform 0.15s ease;
+}
+.journal-chevron .icon { width: 13px; height: 13px; color: var(--muted); }
+.journal-block.is-open .journal-chevron { transform: rotate(90deg); }
+
+.journal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-2);
+}
+.journal-title .icon { width: 14px; height: 14px; color: var(--muted); flex: none; }
+
+.journal-meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.journal-last { color: var(--muted-2); font-size: 11px; }
+
+.journal-body { padding: 9px 2px 2px; }
+.journal-body[hidden] { display: none; }
+
+.journal-hint {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--muted-2);
+  line-height: 1.5;
+}
+
+.journal-compose {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.journal-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  resize: vertical;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.journal-input:focus {
+  outline: none;
+  border-color: var(--accent, #3b82f6);
+}
+.journal-compose .btn { flex: none; align-self: stretch; }
+
+.journal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.journal-item {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.journal-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.journal-when {
+  font-size: 10.5px;
+  color: var(--muted-2);
+  letter-spacing: 0.02em;
+}
+.journal-item-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.journal-item:hover .journal-item-actions,
+.journal-item:focus-within .journal-item-actions { opacity: 1; }
+
+.journal-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.journal-empty {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 11.5px;
+  padding: 2px;
+}
+
+/* Touch devices have no hover — keep the row actions visible. */
+@media (hover: none) {
+  .journal-item-actions { opacity: 1; }
+}

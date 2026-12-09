@@ -132,12 +132,41 @@ function taskProgress(tasks) {
   `;
 }
 
+/* Journal open/closed state is remembered per service so the notepad does not
+   re-collapse every time the client page reloads. Collapsed by default. */
+const JOURNAL_STATE_KEY = 'eneru.journal.open';
+
+function journalExpanded(serviceId) {
+  try {
+    const raw = localStorage.getItem(JOURNAL_STATE_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    return Boolean(map[serviceId]);
+  } catch {
+    return false;
+  }
+}
+
+function setJournalExpanded(serviceId, open) {
+  try {
+    const raw = localStorage.getItem(JOURNAL_STATE_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    if (open) map[serviceId] = true;
+    else delete map[serviceId];
+    localStorage.setItem(JOURNAL_STATE_KEY, JSON.stringify(map));
+  } catch {
+    /* localStorage unavailable (private mode) — panel still toggles this view */
+  }
+}
+
 function workCard(service) {
   const due = dueMeta(service.due_date);
   const isDone = service.status === 'completed';
   const isCancelled = service.status === 'cancelled';
   const software = service.software || [];
   const tasks = service.tasks || [];
+  const journal = service.journal || [];
+  const journalCount = service.journal_count ?? journal.length;
+  const journalOpen = journalExpanded(service.id);
 
   return html`
     <article class="work-card status-${service.status}">
@@ -265,6 +294,47 @@ function workCard(service) {
               )}
             </ul>`
           : html`<p class="tasks-empty">No tasks yet — add the small jobs this service needs.</p>`}
+      </div>
+
+      <!-- Internal work journal. Operator-only: never on a quote, invoice,
+           PDF or email. Copy client_services.notes is the CLIENT-FACING
+           field — this is deliberately a separate store. -->
+      <div class="journal-block ${journalOpen ? 'is-open' : ''}">
+        <button class="journal-head" type="button" data-action="toggle-journal" data-id="${service.id}" aria-expanded="${journalOpen ? 'true' : 'false'}">
+          <span class="journal-chevron">${icon('chevron-right')}</span>
+          <span class="journal-title">${icon('edit')} Working notes</span>
+          <span class="journal-meta">
+            ${journalCount
+              ? html`<span class="chip tiny-chip">${journalCount} ${journalCount === 1 ? 'entry' : 'entries'}</span>
+                     ${service.journal_last_at ? html`<small class="journal-last">last ${relativeTime(service.journal_last_at)}</small>` : ''}`
+              : html`<small class="journal-last">none yet</small>`}
+          </span>
+        </button>
+        <div class="journal-body" ${journalOpen ? '' : 'hidden'}>
+          <p class="journal-hint">Private to you — not shown to the client, not on any quotation or PDF.</p>
+          <div class="journal-compose">
+            <textarea class="journal-input" data-journal-input="${service.id}" rows="2" placeholder="What happened on this service? (e.g. called vendor, client sent new logo)"></textarea>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="add-journal" data-id="${service.id}">${icon('plus')} Add entry</button>
+          </div>
+          ${journal.length
+            ? html`<ul class="journal-list">
+                ${journal.map(
+                  (entry) => html`
+                    <li class="journal-item" data-journal-id="${entry.id}">
+                      <div class="journal-item-head">
+                        <time class="journal-when" datetime="${entry.created_at}">${relativeTime(entry.created_at)}</time>
+                        <div class="journal-item-actions">
+                          <button class="icon-btn sm" type="button" data-action="edit-journal" data-id="${entry.id}" title="Edit note">${icon('edit')}</button>
+                          <button class="icon-btn sm danger" type="button" data-action="delete-journal" data-id="${entry.id}" title="Delete note">${icon('trash')}</button>
+                        </div>
+                      </div>
+                      <p class="journal-text">${entry.body}</p>
+                    </li>
+                  `
+                )}
+              </ul>`
+            : html`<p class="journal-empty">No entries yet. Log what is going on as you work.</p>`}
+        </div>
       </div>
     </article>
   `;
@@ -573,6 +643,14 @@ export default {
       for (const service of data.services) {
         const item = (service.tasks || []).find((task) => task.id === id);
         if (item) return { task: item, service };
+      }
+      return {};
+    };
+
+    const findJournalEntry = (id) => {
+      for (const service of data.services) {
+        const item = (service.journal || []).find((entry) => entry.id === id);
+        if (item) return { entry: item, service };
       }
       return {};
     };
@@ -1490,6 +1568,103 @@ export default {
             if (!confirmed) break;
             await api(`/tasks/${id}`, { method: 'DELETE' });
             toast('Task removed.', 'success');
+            await reload();
+            break;
+          }
+          case 'toggle-journal': {
+            // Pure view state — no server call. Remembered per service.
+            const block = actionBtn.closest('.journal-block');
+            const body = block?.querySelector('.journal-body');
+            if (!block || !body) break;
+            const willOpen = body.hasAttribute('hidden');
+            if (willOpen) {
+              body.removeAttribute('hidden');
+              block.classList.add('is-open');
+            } else {
+              body.setAttribute('hidden', '');
+              block.classList.remove('is-open');
+            }
+            actionBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            setJournalExpanded(id, willOpen);
+            if (willOpen) block.querySelector('.journal-input')?.focus();
+            break;
+          }
+          case 'add-journal': {
+            const input = document.querySelector(`[data-journal-input="${id}"]`);
+            const body = input?.value.trim() || '';
+            if (!body) {
+              input?.focus();
+              toast('Write something before saving.', 'error');
+              break;
+            }
+            actionBtn.disabled = true;
+            try {
+              await api('/journal', { method: 'POST', body: { client_service_id: id, body } });
+              toast('Note saved.', 'success');
+              await reload();
+            } finally {
+              actionBtn.disabled = false;
+            }
+            break;
+          }
+          case 'edit-journal': {
+            const { entry } = findJournalEntry(id);
+            if (!entry) break;
+            const modal = openModal({
+              title: 'Edit working note',
+              subtitle: 'Private to you — never shown to the client',
+              body: html`
+                <div class="field">
+                  <label for="jn-body">Note</label>
+                  <textarea id="jn-body" rows="4">${entry.body}</textarea>
+                </div>
+              `,
+              footer: html`
+                <button class="btn btn-outline" type="button" data-cancel>Cancel</button>
+                <button class="btn btn-primary" type="button" data-save>Save note</button>
+              `
+            });
+
+            const saveButton = modal.element.querySelector('[data-save]');
+            const submit = async () => {
+              const field = modal.element.querySelector('#jn-body');
+              const next = field.value.trim();
+              if (!next) {
+                const wrap = field.closest('.field');
+                wrap?.classList.add('has-error');
+                field.focus();
+                toast('Write something before saving.', 'error');
+                return;
+              }
+              saveButton.disabled = true;
+              try {
+                await api(`/journal/${id}`, { method: 'PATCH', body: { body: next } });
+                toast('Note updated.', 'success');
+                modal.close();
+                await reload();
+              } catch (error) {
+                toast(error.message, 'error');
+                saveButton.disabled = false;
+              }
+            };
+
+            saveButton?.addEventListener('click', submit);
+            modal.element.querySelector('[data-cancel]')?.addEventListener('click', () => modal.close());
+            modal.element.querySelector('#jn-body')?.focus();
+            break;
+          }
+          case 'delete-journal': {
+            const { entry } = findJournalEntry(id);
+            if (!entry) break;
+            const confirmed = await confirmDialog({
+              title: 'Delete this note?',
+              message: 'This working note will be removed permanently.',
+              confirmText: 'Delete note',
+              tone: 'danger'
+            });
+            if (!confirmed) break;
+            await api(`/journal/${id}`, { method: 'DELETE' });
+            toast('Note removed.', 'success');
             await reload();
             break;
           }

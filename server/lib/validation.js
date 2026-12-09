@@ -88,6 +88,17 @@ export const taskUpdateSchema = z.object({
   due_date: dateField
 });
 
+/* Internal work journal — operator-only running notes per service.
+   Never rendered on a quote, invoice, PDF or email. */
+export const journalInputSchema = z.object({
+  client_service_id: z.string().uuid('Pick the work item this note belongs to.'),
+  body: text(5000, 'Write something before saving.').min(1, 'Write something before saving.')
+});
+
+export const journalUpdateSchema = z.object({
+  body: text(5000, 'Write something before saving.').min(1, 'Write something before saving.').optional()
+});
+
 export const serviceInputSchema = z.object({
   id: z.string().uuid().optional(),
   service_id: z.union([z.string().uuid(), z.null(), z.undefined()]).transform((v) => v ?? null),

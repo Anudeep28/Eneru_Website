@@ -233,6 +233,67 @@ async function main() {
     assert(detail.json.services[0].software?.[0]?.software_name === 'Figma', 'software not persisted');
     pass('client detail returns services and software');
 
+    /* ---------------- internal service journal ---------------- */
+    // Operator-only working notes. Must round-trip, must be XSS-safe, and must
+    // NEVER appear on the client quotation or PDF.
+    {
+      const svc = detail.json.services[0];
+      assert(Array.isArray(svc.journal), 'journal array missing from client detail');
+      assert(svc.journal_count === 0, 'new service should start with 0 journal entries');
+
+      const mk = await request('/api/journal', {
+        method: 'POST',
+        body: { client_service_id: svc.id, body: 'called vendor about domain transfer' }
+      });
+      assert(mk.status === 201, `journal create expected 201, got ${mk.status}`);
+      const entryId = mk.json.entry.id;
+      pass('journal entry created');
+
+      // Blank bodies must be rejected by validation.
+      const blank = await request('/api/journal', {
+        method: 'POST',
+        body: { client_service_id: svc.id, body: '   ' }
+      });
+      assert(blank.status === 422, `blank journal body expected 422, got ${blank.status}`);
+      pass('blank journal entry rejected');
+
+      // XSS payload must be stored verbatim and served escaped-safe (raw JSON).
+      const xss = await request('/api/journal', {
+        method: 'POST',
+        body: { client_service_id: svc.id, body: '<script>alert(1)</script>' }
+      });
+      assert(xss.status === 201, 'xss journal create failed');
+
+      const after = await request(`/api/clients/${client.id}`);
+      const svcAfter = after.json.services.find((s) => s.id === svc.id);
+      assert(svcAfter.journal_count === 2, `expected 2 entries, got ${svcAfter.journal_count}`);
+      assert(svcAfter.journal[0].body === '<script>alert(1)</script>', 'xss body not stored verbatim');
+      pass('journal round-trips through client detail, newest first');
+
+      // Edit.
+      const patched = await request(`/api/journal/${entryId}`, {
+        method: 'PATCH',
+        body: { body: 'called vendor — rescheduled to Friday' }
+      });
+      assert(patched.status === 200, `journal patch expected 200, got ${patched.status}`);
+      assert(patched.json.entry.body.includes('rescheduled'), 'journal patch did not persist');
+      pass('journal entry edited');
+
+      // INTERNAL-ONLY: the quotation page must never contain journal text.
+      const quotePage2 = await request(new URL(client.quote_url).pathname);
+      assert(!quotePage2.text.includes('called vendor'), 'journal LEAKED onto quotation page');
+      assert(!quotePage2.text.includes('rescheduled'), 'journal edit LEAKED onto quotation page');
+      pass('journal text absent from client quotation');
+
+      // Delete.
+      const del = await request(`/api/journal/${entryId}`, { method: 'DELETE' });
+      assert(del.status === 200, `journal delete expected 200, got ${del.status}`);
+      const finalDetail = await request(`/api/clients/${client.id}`);
+      const svcFinal = finalDetail.json.services.find((s) => s.id === svc.id);
+      assert(svcFinal.journal_count === 1, `expected 1 entry after delete, got ${svcFinal.journal_count}`);
+      pass('journal entry deleted');
+    }
+
     /* ---------------- public quotation ---------------- */
     const quotePath = new URL(client.quote_url).pathname;
     const quotePage = await request(quotePath);
