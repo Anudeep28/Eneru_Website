@@ -361,6 +361,84 @@ async function main() {
       pass('dashboard groups services under clients with due-date summaries');
     }
 
+    /* Regression guard: days_until must never be NaN.
+       pg returns `date` columns as JS Date objects; the old daysUntil()
+       stringified them (`"Wed Dec 09 2026..."`) and sliced to `"Wed Dec 09"`,
+       yielding Invalid Date -> NaN. That NaN silently forced every row into
+       bucket 'later' and rendered garbage overdue counts ("Overdue by 9131
+       days"). Assert on the real API payload so the bug can't come back. */
+    {
+      const rows = [...(dashboard.json.priorities || [])];
+      for (const g of dashboard.json.client_groups || []) {
+        rows.push(...(g.services || []));
+      }
+      assert(rows.length > 0, 'no priority rows to check days_until on');
+
+      const dated = rows.filter((r) => r.due_date);
+      assert(dated.length > 0, 'no dated priority rows to check days_until on');
+
+      for (const r of dated) {
+        // NOTE: NaN serialises to null over JSON, and `NaN !== null` is TRUE,
+        // so a `!== null` check alone silently passes on broken data. Check
+        // both shapes explicitly and strictly.
+        assert(
+          r.days_until !== null && r.days_until !== undefined,
+          `days_until is null/undefined for dated service "${r.service_name}" (due_date=${JSON.stringify(r.due_date)}) — likely NaN serialised to null`
+        );
+        assert(
+          typeof r.days_until === 'number' && Number.isFinite(r.days_until),
+          `days_until not a finite number for "${r.service_name}": ${JSON.stringify(r.days_until)}`
+        );
+      }
+
+      // bucket must agree with days_until — the exact coupling the NaN broke.
+      for (const r of dated) {
+        const d = Number(r.days_until);
+        const expected = d < 0 ? 'overdue' : d === 0 ? 'today' : d <= 7 ? 'week' : 'later';
+        assert(
+          r.bucket === expected,
+          `bucket mismatch for "${r.service_name}": days_until=${d} bucket=${r.bucket} expected=${expected}`
+        );
+      }
+
+      // No rendered label may contain a non-numeric overdue count.
+      for (const r of rows) {
+        if (r.due_label) {
+          assert(
+            !/NaN|undefined|Invalid/i.test(String(r.due_label)),
+            `garbage due_label for "${r.service_name}": ${r.due_label}`
+          );
+        }
+      }
+      pass('days_until is a finite number and bucket agrees with it (no NaN regression)');
+    }
+
+    /* Regression guard: a client group's next_due is min(cs.due_date), which
+       pg hands back as a JS Date. The old code did
+       String(date).slice(0,10) -> "Wed Dec 09" -> Invalid Date -> NaN, which
+       surfaced as absurd overdue counts ("Overdue by 9131 days").
+       Services also serialise as full ISO timestamps, so assert the group-level
+       due summary is a finite number and a clean YYYY-MM-DD. */
+    {
+      const groups = dashboard.json.client_groups || [];
+      let checked = 0;
+      for (const g of groups) {
+        if (!g.next_due) continue;
+        checked += 1;
+
+        assert(
+          /^\d{4}-\d{2}-\d{2}$/.test(String(g.next_due)),
+          `group "${g.client_name}" next_due is not YYYY-MM-DD: ${JSON.stringify(g.next_due)}`
+        );
+        assert(
+          g.next_due_label && !/NaN|undefined|Invalid/i.test(String(g.next_due_label)),
+          `group "${g.client_name}" next_due_label is garbage: ${JSON.stringify(g.next_due_label)}`
+        );
+      }
+      assert(checked > 0, 'no client groups with next_due to check');
+      pass('client group next_due is YYYY-MM-DD with a clean label (no Date-slice bug)');
+    }
+
     const usage = await request('/api/usage');
     assert(usage.status === 200, 'usage failed');
     const websiteRow = usage.json.services.find((row) => row.service_name === 'Website');

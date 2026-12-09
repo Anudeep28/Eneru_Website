@@ -4,7 +4,7 @@ import { asyncRoute } from '../lib/http.js';
 import { requireAuth } from '../lib/middleware.js';
 import { recentActivity } from '../lib/activity.js';
 import { getSettings } from '../lib/settings.js';
-import { daysUntil, dueLabel, formatDate } from '../lib/util.js';
+import { daysUntil, dueLabel, formatDate, isoDate } from '../lib/util.js';
 import { priorityLabels, serviceStatusLabels, serviceTypeLabels } from '../defaults.js';
 
 const router = express.Router();
@@ -159,7 +159,10 @@ router.get(
         today: services.filter((item) => item.bucket === 'today').length
       };
       const nextDue = enrichWork({
-        due_date: group.next_due ? String(group.next_due).slice(0, 10) : null
+        // next_due is min(cs.due_date), which pg returns as a Date. Stringifying
+        // a Date yields "Wed Dec 09 2026..." and slicing gives "Wed Dec 09" ->
+        // Invalid Date -> NaN downstream. Normalise via isoDate() instead.
+        due_date: group.next_due ? isoDate(group.next_due) : null
       });
       return {
         client_id: group.client_id,
@@ -169,7 +172,7 @@ router.get(
         service_count: services.length,
         overdue_count: counts.overdue,
         due_today_count: counts.today,
-        next_due: group.next_due ? String(group.next_due).slice(0, 10) : null,
+        next_due: group.next_due ? isoDate(group.next_due) : null,
         next_due_label: nextDue.due_label,
         next_due_tone: nextDue.due_tone,
         // Groups holding anything overdue or due today start expanded so urgent

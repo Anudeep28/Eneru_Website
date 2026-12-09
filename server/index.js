@@ -1,5 +1,7 @@
 import express from 'express';
 import path from 'node:path';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import config from './config.js';
@@ -133,9 +135,44 @@ export function createApp() {
   app.get('/site', (_req, res) => res.redirect(301, '/'));
 
   // CRM app shell.
+  // Rewrite asset URLs with a content hash so a phone that cached an older
+  // bundle is forced to fetch the new one. Without this, mobile browsers can
+  // keep serving stale CSS/JS despite `Cache-Control: no-cache`, leaving the
+  // user looking at a UI we already replaced.
+  const assetHash = (() => {
+    return (relPath) => {
+      const abs = path.join(config.root, 'public', relPath);
+      try {
+        const buf = fs.readFileSync(abs);
+        return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
+      } catch {
+        return null;
+      }
+    };
+  })();
+
+  const versionedAppHtml = () => {
+    const file = path.join(config.root, 'public', 'app.html');
+    try {
+      const html = fs.readFileSync(file, 'utf8');
+      // Version only local app assets (/css/... and /js/...), never CDN URLs.
+      return html.replace(
+        /(\/(?:css|js)\/[^"'?]+)(")/g,
+        (match, url, quote) => {
+          const hash = assetHash(url.slice(1));
+          return hash ? `${url}?v=${hash}${quote}` : match;
+        }
+      );
+    } catch {
+      return null;
+    }
+  };
+
   const sendApp = (req, res) => {
     if (!req.user) return res.redirect('/login');
     res.setHeader('Cache-Control', 'no-store');
+    const rendered = versionedAppHtml();
+    if (rendered) return res.type('html').send(rendered);
     res.sendFile(path.join(config.root, 'public', 'app.html'));
   };
   app.get('/app', sendApp);

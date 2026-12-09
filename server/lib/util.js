@@ -144,10 +144,20 @@ export function addDaysISO(isoDateString, days) {
   return date.toISOString().slice(0, 10);
 }
 
-/** Days between today (Asia/Kolkata) and an ISO date; negative = overdue. */
-export function daysUntil(isoDateString) {
-  if (!isoDateString) return null;
-  const target = new Date(`${String(isoDateString).slice(0, 10)}T00:00:00+05:30`);
+/**
+ * Days between today (Asia/Kolkata) and an ISO date; negative = overdue.
+ *
+ * Accepts either a 'YYYY-MM-DD' string or a JS Date (pg returns `date`
+ * columns as Date objects). Stringifying a Date gives 'Wed Dec 09 2026...',
+ * so slicing it yields 'Wed Dec 09' -> Invalid Date -> NaN. Always normalise
+ * through isoDate() first, and return null on unparseable input rather than
+ * letting NaN leak into bucket/overdue arithmetic.
+ */
+export function daysUntil(value) {
+  if (!value) return null;
+  const iso = isoDate(value);
+  if (!iso) return null;
+  const target = new Date(`${iso}T00:00:00+05:30`);
   const today = new Date(`${todayISO()}T00:00:00+05:30`);
   return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }

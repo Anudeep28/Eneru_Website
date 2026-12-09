@@ -2164,4 +2164,34 @@
 @media (max-width: 620px) {
   .group-services-inner { padding-left: 16px; }
   .group-open-client { opacity: 1; }
+
+  /* Keep the chevron + title on one line; let the title truncate rather than
+     push the open-client arrow off-screen. */
+  .group-head { gap: 2px; }
+  .group-toggle { gap: 7px; padding: 12px 4px; }
+  .group-title { font-size: 14px; }
+
+  /* Sub line wraps instead of forcing the header wider than the viewport. */
+  .group-sub {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .group-urgent::before { content: none; }
+
+  /* Service line: name may truncate, due badge never shrinks or wraps. */
+  .group-service {
+    gap: 8px;
+    padding: 9px 8px;
+    min-height: 40px;   /* comfortable tap target */
+  }
+  .group-service-name { font-size: 12.5px; }
+  .group-service-due {
+    font-size: 10.5px;
+    padding: 3px 7px;
+  }
+
+  /* Tap target for the arrow, always visible on touch (no hover). */
+  .group-open-client { width: 32px; height: 32px; }
 }
