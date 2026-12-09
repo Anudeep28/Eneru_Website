@@ -132,7 +132,18 @@ function clientRow(client, status) {
   `;
 }
 
-function emptyMarkup(status) {
+function emptyMarkup(status, { query = '' } = {}) {
+  // A filtered empty result is a different situation from an empty workspace:
+  // the fix is clearing the search, not adding a client. (Twenty's
+  // RecordIndexEmptyState makes the same distinction.)
+  if (query) {
+    return emptyState({
+      icon: 'search',
+      title: `No results for “${query}”`,
+      text: 'Nothing matches that search. Check the spelling, or clear it to see everything again.',
+      action: html`<button class="btn btn-outline" type="button" id="clients-clear-search">${icon('x')} Clear search</button>`
+    });
+  }
   if (status === 'lead') {
     return emptyState({
       icon: 'users',
@@ -286,9 +297,14 @@ export default {
 
     function renderRows() {
       tbody.innerHTML = state.clients.map((client) => clientRow(client, state.status)).join('');
-      empty.innerHTML = emptyMarkup(state.status).toString();
+      empty.innerHTML = emptyMarkup(state.status, { query: state.q }).toString();
       empty.hidden = state.clients.length > 0;
       tableWrap.hidden = state.clients.length === 0;
+      root.querySelector('#clients-clear-search')?.addEventListener('click', () => {
+        searchInput.value = '';
+        state.q = '';
+        reload();
+      });
       const total = state.pagination?.total ?? state.clients.length;
       const shown = state.clients.length;
       countLabel.textContent =
@@ -296,6 +312,19 @@ export default {
           ? `${shown} of ${total} ${pluralize(total, 'client')} shown — search to narrow the list`
           : `${total} ${pluralize(total, 'client')}`;
       bindRows();
+    }
+
+    /* Show placeholder rows shaped like the table while a reload is in flight,
+       instead of leaving stale rows up or blanking the card. */
+    function showSkeleton() {
+      tbody.innerHTML = Array.from(
+        { length: 5 },
+        () => html`<tr class="skeleton-tr">
+          ${Array.from({ length: 6 }, () => html`<td><span class="skeleton skeleton-cell"></span></td>`)}
+        </tr>`
+      ).join('');
+      tableWrap.hidden = false;
+      empty.hidden = true;
     }
 
     function bindRows() {
@@ -322,16 +351,20 @@ export default {
       }
     };
 
-    searchInput.addEventListener(
-      'input',
-      debounce(() => {
-        state.q = searchInput.value.trim();
-        reload();
-      }, 260)
-    );
+    /* Debounced search: skeleton on the leading edge, reload on the trail. */
+    const runSearch = debounce(async () => {
+      state.q = searchInput.value.trim();
+      await reload();
+    }, 260);
+
+    searchInput.addEventListener('input', () => {
+      showSkeleton();
+      runSearch();
+    });
 
     sortSelect.addEventListener('change', () => {
       state.sort = sortSelect.value;
+      showSkeleton();
       reload();
     });
 
@@ -343,6 +376,7 @@ export default {
         const header = root.querySelectorAll('.clients-table thead th');
         if (header[2]) header[2].textContent = state.status === 'completed' ? 'Completed' : 'Next due';
         if (header[4]) header[4].textContent = state.status === 'completed' ? 'Scope' : 'Next meeting';
+        showSkeleton();
         reload();
       });
     });

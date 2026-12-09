@@ -2195,3 +2195,184 @@
   /* Tap target for the arrow, always visible on touch (no hover). */
   .group-open-client { width: 32px; height: 32px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Command palette (⌘K)                                                */
+/* ------------------------------------------------------------------ */
+
+.topbar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+.topbar-search:hover { border-color: var(--accent-ring); color: var(--ink-2); }
+.topbar-search .icon { width: 15px; height: 15px; }
+.topbar-search-label { padding-right: 2px; }
+.topbar-kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+body.cmdk-open { overflow: hidden; }
+
+.cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(24, 18, 42, .42);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+  animation: cmdkFade .14s ease;
+}
+@keyframes cmdkFade { from { opacity: 0; } to { opacity: 1; } }
+
+.cmdk {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(60vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: cmdkPop .16s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes cmdkPop { from { opacity: 0; transform: translateY(-6px) scale(.99); } to { opacity: 1; transform: none; } }
+
+.cmdk-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  height: 52px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.cmdk-search-icon { color: var(--muted); font-size: 18px; line-height: 1; }
+.cmdk-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+}
+.cmdk-input::placeholder { color: var(--muted-2); }
+.cmdk-kbd, .cmdk-foot kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.cmdk-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+
+.cmdk-group {
+  padding: 9px 10px 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.cmdk-item.is-active { background: var(--accent-soft); }
+.cmdk-item-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 11px;
+}
+.cmdk-item.is-active .cmdk-item-icon { background: var(--accent-soft-2); color: var(--accent); }
+.cmdk-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.cmdk-item-text strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-item-text small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-item-meta { flex: none; font-size: 10.5px; color: var(--muted); }
+
+.cmdk-empty { padding: 26px 16px 30px; text-align: center; }
+.cmdk-empty p { margin: 0 0 4px; font-weight: 600; color: var(--ink); }
+.cmdk-empty span { font-size: 12.5px; color: var(--muted); }
+
+.cmdk-foot {
+  flex: none;
+  display: flex;
+  gap: 16px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--muted);
+}
+.cmdk-foot span { display: flex; align-items: center; gap: 4px; }
+
+/* Table skeletons ---------------------------------------------------- */
+.skeleton-cell { display: block; height: 12px; border-radius: 5px; }
+.skeleton-tr td { padding-top: 18px; padding-bottom: 18px; }
+.skeleton-tr:nth-child(2) .skeleton-cell { width: 82%; }
+.skeleton-tr:nth-child(3) .skeleton-cell { width: 66%; }
+.skeleton-tr:nth-child(4) .skeleton-cell { width: 74%; }
+.skeleton-tr:nth-child(5) .skeleton-cell { width: 58%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmdk-backdrop, .cmdk { animation: none; }
+}
+
+@media (max-width: 620px) {
+  /* Collapse the trigger to a bare icon button; the ⌘K label is wrong on touch. */
+  .topbar-search { width: 34px; padding: 0; justify-content: center; }
+  .topbar-search-label, .topbar-kbd { display: none; }
+
+  .cmdk-backdrop { padding: 6vh 10px 10px; align-items: flex-start; }
+  .cmdk { max-height: 74vh; border-radius: var(--radius); }
+  .cmdk-foot { display: none; }
+  .cmdk-item { padding: 11px 10px; min-height: 44px; }
+  .toast-action { min-height: 36px; }
+}

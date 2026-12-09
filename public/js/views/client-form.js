@@ -6,7 +6,9 @@ import {
   toast,
   addDaysISO,
   todayISO,
-  date
+  date,
+  setFieldError,
+  clearFieldErrors
 } from '../ui.js';
 
 const SERVICE_TYPES = [
@@ -643,20 +645,14 @@ export default {
 
     function setError(input, message) {
       if (!input) return;
-      const field = input.closest('.field');
-      field?.classList.add('has-error');
-      const error = field?.querySelector('.field-error');
-      if (error) error.textContent = message;
+      setFieldError(input, message, page);
       if (!window.__firstInvalid) {
         window.__firstInvalid = input;
       }
     }
 
     function clearErrors() {
-      page.querySelectorAll('.has-error').forEach((node) => node.classList.remove('has-error'));
-      page.querySelectorAll('.field-error').forEach((node) => {
-        node.textContent = '';
-      });
+      clearFieldErrors(page);
       window.__firstInvalid = null;
     }
 

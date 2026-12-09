@@ -530,22 +530,76 @@ export function applyBrand(brand) {
 
 const TOAST_ICONS = { success: 'check-circle', error: 'alert', info: 'sparkles', warning: 'alert' };
 
-export function toast(message, type = 'info', timeout = 4200) {
+/**
+ * Show a toast.
+ *
+ * `options.undo` turns the toast into an undo affordance (Sonner pattern):
+ * the dismiss timer pauses while the user hovers or focuses the toast, so a
+ * destructive action stays recoverable as long as they are looking at it.
+ *   toast('Client archived', 'success', { undo: () => restoreClient() })
+ * The 3rd argument still accepts a plain number for backwards compatibility.
+ */
+export function toast(message, type = 'info', options = 4200) {
   const root = document.getElementById('toast-root');
-  if (!root) return;
+  if (!root) return null;
+  const opts = typeof options === 'number' ? { timeout: options } : options || {};
+  const timeout = opts.timeout ?? (opts.undo ? 6500 : 4200);
+
   const element = document.createElement('div');
-  element.className = `toast toast-${type}`;
-  element.innerHTML = html`${icon(TOAST_ICONS[type] || 'sparkles')}<span>${message}</span>`.toString();
+  element.className = `toast toast-${type}${opts.undo ? ' toast-has-action' : ''}`;
+  element.innerHTML = html`
+    ${icon(TOAST_ICONS[type] || 'sparkles')}
+    <span class="toast-message">${message}</span>
+    ${opts.undo ? html`<button class="toast-action" type="button">${opts.undoLabel || 'Undo'}</button>` : ''}
+  `.toString();
   root.append(element);
+
+  let dismissed = false;
+  let remaining = timeout;
+  let startedAt = Date.now();
+  let timer = null;
+
   const remove = () => {
+    if (dismissed) return;
+    dismissed = true;
+    clearTimeout(timer);
     element.classList.add('toast-leaving');
     setTimeout(() => element.remove(), 200);
   };
-  const timer = setTimeout(remove, timeout);
-  element.addEventListener('click', () => {
+  const start = () => {
+    startedAt = Date.now();
+    timer = setTimeout(remove, remaining);
+  };
+  const pause = () => {
+    if (dismissed) return;
     clearTimeout(timer);
-    remove();
-  });
+    remaining = Math.max(0, remaining - (Date.now() - startedAt));
+  };
+  start();
+
+  /* Pause on hover/focus when the toast carries an action — the Sonner
+     behaviour that keeps an undo clickable instead of vanishing under the
+     cursor. Plain toasts still dismiss on click. */
+  if (opts.undo) {
+    element.addEventListener('mouseenter', pause);
+    element.addEventListener('focusin', pause);
+    element.addEventListener('mouseleave', start);
+    element.addEventListener('focusout', start);
+    const actionButton = element.querySelector('.toast-action');
+    actionButton?.addEventListener('click', () => {
+      pause();
+      remove();
+      try {
+        opts.undo();
+      } catch (error) {
+        console.error('Toast undo failed', error);
+      }
+    });
+  } else {
+    element.addEventListener('click', remove);
+  }
+
+  return { remove, element };
 }
 
 /* ------------------------------------------------------------------ */
@@ -718,6 +772,63 @@ export function safeExternalUrl(value) {
 
 export function skeletonRows(count = 4) {
   return html`<div class="skeleton-list">${Array.from({ length: count }, () => html`<div class="skeleton skeleton-row"></div>`)}</div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Inline form validation                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Mark one field invalid and show the message beneath it.
+ *
+ * Sets `aria-invalid` and points `aria-describedby` at the message, so a
+ * screen reader announces the error when focus lands on the input — the
+ * visual red border alone is not an accessible error state.
+ *
+ * Pairs with `clearFieldErrors(scope)` on submit / input.
+ */
+export function setFieldError(input, message, scope = document) {
+  if (!input) return;
+  const field = input.closest('.field, .form-field, [data-field]') || input.parentElement;
+  if (!field) return;
+  field.classList.add('has-error');
+
+  let errorNode = field.querySelector('.field-error');
+  if (!errorNode) {
+    errorNode = document.createElement('p');
+    errorNode.className = 'field-error';
+    field.append(errorNode);
+  }
+  if (!errorNode.id) {
+    const base = input.id || input.name || 'field';
+    errorNode.id = `${base}-error`;
+  }
+  errorNode.textContent = message || '';
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', errorNode.id);
+}
+
+/** Clear every error inside `scope` (defaults to the whole page). */
+export function clearFieldErrors(scope = document) {
+  scope.querySelectorAll('.has-error').forEach((node) => node.classList.remove('has-error'));
+  scope.querySelectorAll('.field-error').forEach((node) => {
+    node.textContent = '';
+  });
+  scope.querySelectorAll('[aria-invalid="true"]').forEach((node) => {
+    node.removeAttribute('aria-invalid');
+    const describedBy = node.getAttribute('aria-describedby') || '';
+    const remaining = describedBy
+      .split(/\s+/)
+      .filter((id) => id && !id.endsWith('-error'))
+      .join(' ');
+    if (remaining) node.setAttribute('aria-describedby', remaining);
+    else node.removeAttribute('aria-describedby');
+  });
+}
+
+/** Move focus to the first invalid field so the user sees what to fix. */
+export function focusFirstInvalid(scope = document) {
+  scope.querySelector('[aria-invalid="true"]')?.focus?.();
 }
 
 export function pageIntro({ eyebrow, title, subtitle, actions }) {

@@ -16,6 +16,7 @@ import clientFormView from './views/client-form.js';
 import usageView from './views/usage.js';
 import notificationsView from './views/notifications.js';
 import settingsView from './views/settings.js';
+import { createCommandPalette } from './palette.js';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', href: '#/dashboard', route: 'dashboard' },
@@ -77,6 +78,7 @@ const state = {
 
 let alertTimer = null;
 let searchCache = null;
+let commandPalette = null;
 
 function repoInitials() {
   return initials(state.user?.name || 'Admin');
@@ -106,6 +108,11 @@ function buildNav() {
 
 function buildTopbar() {
   shell.topActions.innerHTML = html`
+    <button class="topbar-search" id="cmdk-trigger" type="button" title="Search (⌘K)" aria-label="Search clients and pages">
+      ${icon('search')}
+      <span class="topbar-search-label">Search…</span>
+      <kbd class="topbar-kbd">⌘K</kbd>
+    </button>
     <button class="icon-btn alert-btn" id="alerts-btn" type="button" title="Notification centre" aria-label="Notification centre">
       ${icon('bell')}
       <span class="alert-dot" data-alert-badge hidden></span>
@@ -118,6 +125,7 @@ function buildTopbar() {
   document.getElementById('alerts-btn')?.addEventListener('click', () => {
     window.location.hash = '#/notifications';
   });
+  document.getElementById('cmdk-trigger')?.addEventListener('click', () => commandPalette?.open());
 }
 
 function hydrateUser() {
@@ -371,6 +379,14 @@ function attachShellEvents() {
   });
 }
 
+/* Placeholder until `ctx` exists (declared below); boot() swaps in the real
+   palette once the session is known, so the ⌘K listener is live immediately. */
+commandPalette = {
+  open: () => {},
+  close: () => {},
+  isOpen: () => false
+};
+
 async function boot() {
   try {
     const session = await fetchSession();
@@ -396,6 +412,7 @@ async function boot() {
     buildNav();
     buildTopbar();
     hydrateUser();
+    commandPalette = createCommandPalette({ ctx });
     attachShellEvents();
     updateAlertBadges();
     refreshAlerts();
