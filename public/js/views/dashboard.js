@@ -59,22 +59,12 @@ function greeting(name) {
   return `Good evening, ${first}`;
 }
 
-/* One service line inside an expanded client group. */
+/* A service line: just the name and when it is due. */
 function serviceRow(item) {
-  const due = { label: item.due_label, tone: item.due_tone };
   return html`
     <a class="group-service" href="#/clients/${item.client_id}" data-bucket="${item.bucket}">
-      <span class="group-service-stripe bucket-${item.bucket}"></span>
       <span class="group-service-name">${item.short_name || item.service_name}</span>
-      <span class="group-service-tags">
-        ${priorityBadge(item.priority)}
-        ${statusBadge(item.status)}
-      </span>
-      <span class="group-service-due">
-        <span class="badge badge-${due.tone}">${due.label}</span>
-        <small>${item.service_type_label}</small>
-      </span>
-      <span class="group-service-value tabular">${money(item.total_amount)}</span>
+      <span class="badge badge-${item.due_tone} group-service-due">${item.due_label}</span>
     </a>
   `;
 }
@@ -83,7 +73,7 @@ function serviceRow(item) {
 function clientGroupRow(group) {
   const open = groupExpanded(group.client_id, group.default_open);
   const headline = group.business_name || group.client_name;
-  const totalOverdue = group.overdue_count || 0;
+  const urgentCount = (group.overdue_count || 0) + (group.due_today_count || 0);
   return html`
     <div class="client-group ${open ? 'is-open' : ''}" data-client-group="${group.client_id}">
       <div class="group-head">
@@ -97,28 +87,20 @@ function clientGroupRow(group) {
           <span class="group-chevron">${icon('chevron-right')}</span>
           <span class="group-main">
             <span class="group-title">${headline}</span>
-            ${group.business_name && group.client_name
-              ? html`<span class="group-client">${group.client_name}</span>`
-              : ''}
+            <span class="group-sub">
+              ${group.service_count} ${group.service_count === 1 ? 'service' : 'services'}
+              ${urgentCount
+                ? html`<span class="group-urgent">${urgentCount} need${urgentCount === 1 ? 's' : ''} attention</span>`
+                : ''}
+            </span>
           </span>
-          <span class="group-tags">
-            ${totalOverdue
-              ? html`<span class="badge badge-danger">${totalOverdue} overdue</span>`
-              : ''}
-            ${group.due_today_count
-              ? html`<span class="badge badge-warning">${group.due_today_count} due today</span>`
-              : ''}
-            <span class="chip tiny-chip">${group.service_count} ${group.service_count === 1 ? 'service' : 'services'}</span>
-          </span>
-          <span class="group-next">
-            <span class="badge badge-${group.next_due_tone}">${group.next_due_label}</span>
-          </span>
-          <span class="group-value tabular">${money(group.total_amount)}</span>
         </button>
         <a class="group-open-client" href="#/clients/${group.client_id}" title="Open client" aria-label="Open client">${icon('arrow-up-right')}</a>
       </div>
-      <div class="group-services" ${open ? '' : 'hidden'}>
-        ${group.services.map(serviceRow)}
+      <div class="group-services">
+        <div class="group-services-inner">
+          ${group.services.map(serviceRow)}
+        </div>
       </div>
     </div>
   `;
@@ -448,16 +430,15 @@ export default {
       });
     });
 
-    /* Expand / collapse a client group. Pure view state, remembered per client. */
+    /* Expand / collapse a client group. Pure view state, remembered per client.
+       Animation is driven entirely by the .is-open class (CSS grid 0fr -> 1fr),
+       so no height measurement is needed here. */
     list.addEventListener('click', (event) => {
       const trigger = event.target.closest('[data-action="toggle-client-group"]');
       if (!trigger) return;
       const group = trigger.closest('.client-group');
-      const services = group?.querySelector('.group-services');
-      if (!group || !services) return;
-      const willOpen = services.hasAttribute('hidden');
-      if (willOpen) services.removeAttribute('hidden');
-      else services.setAttribute('hidden', '');
+      if (!group) return;
+      const willOpen = !group.classList.contains('is-open');
       group.classList.toggle('is-open', willOpen);
       trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       setGroupExpanded(trigger.dataset.id, willOpen);

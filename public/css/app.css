@@ -2004,9 +2004,10 @@
 @media (hover: none) {
   .journal-item-actions { opacity: 1; }
 }
+
 /* ------------------------------------------------------------------ */
 /* Dashboard priority queue — collapsible client groups                */
-/* One header per client; its services nested underneath with due dates */
+/* One header per client; its services nested underneath.              */
 /* ------------------------------------------------------------------ */
 
 .client-group {
@@ -2015,22 +2016,21 @@
 .client-group:last-child { border-bottom: 0; }
 .client-group[hidden] { display: none; }
 
-/* Header row: chevron · name · badges · next due · value · open link */
+/* Header row */
 .group-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 2px 2px 2px 0;
+  gap: 6px;
+  padding-right: 2px;
 }
-.group-head:hover { background: var(--surface-2); border-radius: 7px; }
 
 .group-toggle {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 6px;
+  gap: 9px;
+  padding: 10px 6px;
   background: none;
   border: 0;
   font: inherit;
@@ -2039,6 +2039,7 @@
   cursor: pointer;
   border-radius: 7px;
 }
+.group-toggle:hover { background: var(--surface-2); }
 .group-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -2047,7 +2048,7 @@
 .group-chevron {
   flex: none;
   display: inline-flex;
-  transition: transform 0.15s ease;
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .group-chevron .icon { width: 14px; height: 14px; color: var(--muted); }
 .client-group.is-open .group-chevron { transform: rotate(90deg); }
@@ -2057,7 +2058,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .group-title {
   font-weight: 650;
@@ -2067,27 +2068,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.group-client {
+.group-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-size: 11.5px;
   color: var(--muted);
 }
-
-.group-tags {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.group-next { flex: none; }
-
-.group-value {
-  flex: none;
-  min-width: 76px;
-  text-align: right;
+.group-urgent {
+  color: var(--red);
   font-weight: 600;
-  font-size: 12.5px;
-  color: var(--ink-2);
+}
+.group-urgent::before {
+  content: '·';
+  margin-right: 6px;
+  color: var(--muted-2);
+  font-weight: 400;
 }
 
 .group-open-client {
@@ -2095,45 +2091,58 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
   color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
 }
+.group-head:hover .group-open-client,
+.group-open-client:focus-visible { opacity: 1; }
 .group-open-client:hover { background: var(--surface-2); color: var(--accent); }
 .group-open-client .icon { width: 15px; height: 15px; }
 
-/* Service list, indented under the client header */
+/* ---- Smooth expand / collapse -------------------------------------------
+   The 0fr -> 1fr grid trick animates to the content's natural height with no
+   JS measurement and no fixed max-height guess. The outer element clips; the
+   inner element is the moving part. Requires the inner div (grid items do not
+   collapse their own children). */
 .group-services {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.2s ease;
+}
+.client-group.is-open .group-services {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.group-services-inner {
+  overflow: hidden;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 0 6px 22px;
+  gap: 1px;
+  padding-left: 23px;
 }
-.group-services[hidden] { display: none; }
+.client-group.is-open .group-services-inner { padding-bottom: 8px; }
 
+/* A service line: name on the left, due date on the right. */
 .group-service {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
   border-radius: 6px;
   text-decoration: none;
   color: inherit;
-  border-left: 2px solid var(--line);
 }
-.group-service:hover { background: var(--surface-2); border-left-color: var(--accent); }
+.group-service:hover { background: var(--surface-2); }
 .group-service[hidden] { display: none; }
-
-.group-service-stripe {
-  flex: none;
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: var(--muted-2);
-}
-.group-service-stripe.bucket-overdue { background: var(--red); }
-.group-service-stripe.bucket-today { background: var(--amber); }
-.group-service-stripe.bucket-week { background: var(--blue); }
 
 .group-service-name {
   flex: 1 1 auto;
@@ -2144,38 +2153,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.group-service-due { flex: none; white-space: nowrap; }
 
-.group-service-tags {
-  flex: none;
-  display: inline-flex;
-  gap: 4px;
+@media (prefers-reduced-motion: reduce) {
+  .group-services,
+  .group-chevron,
+  .group-open-client { transition: none; }
 }
 
-.group-service-due {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.group-service-due small {
-  font-size: 10.5px;
-  color: var(--muted-2);
-  min-width: 60px;
-}
-
-.group-service-value {
-  flex: none;
-  min-width: 76px;
-  text-align: right;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-
-/* Narrow screens: stack the header chips under the name. */
 @media (max-width: 620px) {
-  .group-tags, .group-next { display: none; }
-  .group-value { min-width: 0; }
-  .group-service-tags { display: none; }
-  .group-service-due small { display: none; }
-  .group-services { padding-left: 14px; }
+  .group-services-inner { padding-left: 16px; }
+  .group-open-client { opacity: 1; }
 }
