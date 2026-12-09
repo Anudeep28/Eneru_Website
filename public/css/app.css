@@ -2004,3 +2004,178 @@
 @media (hover: none) {
   .journal-item-actions { opacity: 1; }
 }
+/* ------------------------------------------------------------------ */
+/* Dashboard priority queue — collapsible client groups                */
+/* One header per client; its services nested underneath with due dates */
+/* ------------------------------------------------------------------ */
+
+.client-group {
+  border-bottom: 1px solid var(--line);
+}
+.client-group:last-child { border-bottom: 0; }
+.client-group[hidden] { display: none; }
+
+/* Header row: chevron · name · badges · next due · value · open link */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 2px 0;
+}
+.group-head:hover { background: var(--surface-2); border-radius: 7px; }
+
+.group-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 6px;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.group-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.group-chevron {
+  flex: none;
+  display: inline-flex;
+  transition: transform 0.15s ease;
+}
+.group-chevron .icon { width: 14px; height: 14px; color: var(--muted); }
+.client-group.is-open .group-chevron { transform: rotate(90deg); }
+
+.group-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.group-title {
+  font-weight: 650;
+  font-size: 13.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-client {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.group-tags {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.group-next { flex: none; }
+
+.group-value {
+  flex: none;
+  min-width: 76px;
+  text-align: right;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.group-open-client {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.group-open-client:hover { background: var(--surface-2); color: var(--accent); }
+.group-open-client .icon { width: 15px; height: 15px; }
+
+/* Service list, indented under the client header */
+.group-services {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 6px 22px;
+}
+.group-services[hidden] { display: none; }
+
+.group-service {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+  border-left: 2px solid var(--line);
+}
+.group-service:hover { background: var(--surface-2); border-left-color: var(--accent); }
+.group-service[hidden] { display: none; }
+
+.group-service-stripe {
+  flex: none;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--muted-2);
+}
+.group-service-stripe.bucket-overdue { background: var(--red); }
+.group-service-stripe.bucket-today { background: var(--amber); }
+.group-service-stripe.bucket-week { background: var(--blue); }
+
+.group-service-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-service-tags {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.group-service-due {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.group-service-due small {
+  font-size: 10.5px;
+  color: var(--muted-2);
+  min-width: 60px;
+}
+
+.group-service-value {
+  flex: none;
+  min-width: 76px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* Narrow screens: stack the header chips under the name. */
+@media (max-width: 620px) {
+  .group-tags, .group-next { display: none; }
+  .group-value { min-width: 0; }
+  .group-service-tags { display: none; }
+  .group-service-due small { display: none; }
+  .group-services { padding-left: 14px; }
+}

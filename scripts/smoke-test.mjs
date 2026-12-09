@@ -324,6 +324,43 @@ async function main() {
     assert(dashboard.json.priorities.length === 2, 'dashboard priorities mismatch');
     pass('dashboard aggregates priorities and outsourced payables');
 
+    /* Dashboard client grouping: services nested under their client, and the
+       flat priorities list must still agree with the grouped one. */
+    {
+      const groups = dashboard.json.client_groups;
+      assert(Array.isArray(groups), 'client_groups missing from dashboard payload');
+      assert(groups.length >= 1, 'expected at least one client group');
+
+      // Every service in a group belongs to that group's client, and the group
+      // count matches the service list it carries.
+      let groupedServiceCount = 0;
+      for (const g of groups) {
+        assert(g.client_id, 'client group missing client_id');
+        assert(Array.isArray(g.services) && g.services.length > 0, 'client group with no services');
+        assert(g.service_count === g.services.length, 'group service_count does not match services length');
+        for (const s of g.services) {
+          assert(s.client_id === g.client_id, 'service attributed to the wrong client group');
+          groupedServiceCount += 1;
+        }
+      }
+
+      // The flat list and the grouped list are two views of the same rows.
+      assert(
+        groupedServiceCount === dashboard.json.priorities.length,
+        `grouped services (${groupedServiceCount}) != flat priorities (${dashboard.json.priorities.length})`
+      );
+
+      // A group holding overdue or due-today work must default to open, so
+      // urgent work is never collapsed out of sight.
+      for (const g of groups) {
+        const hasUrgent = g.services.some((s) => s.due_label && /overdue|today/i.test(s.due_label));
+        if (hasUrgent) {
+          assert(g.default_open === true, `group ${g.client_name} has urgent work but default_open=false`);
+        }
+      }
+      pass('dashboard groups services under clients with due-date summaries');
+    }
+
     const usage = await request('/api/usage');
     assert(usage.status === 200, 'usage failed');
     const websiteRow = usage.json.services.find((row) => row.service_name === 'Website');

@@ -58,21 +58,31 @@ router.get(
           LIMIT 6
         `),
         query(`
-          SELECT cs.id, cs.service_name, cs.short_name, cs.status, cs.priority, cs.service_type,
-                 to_char(cs.due_date, 'YYYY-MM-DD') AS due_date,
-                 cs.vendor_name,
-                 cs.outsourced_amount::float8 AS outsourced_amount,
-                 cs.my_amount::float8 AS my_amount,
-                 cs.total_amount::float8 AS total_amount,
-                 c.id AS client_id, c.name AS client_name, c.business_name
-          FROM client_services cs
-          JOIN clients c ON c.id = cs.client_id
+          SELECT c.id AS client_id, c.name AS client_name, c.business_name,
+                 min(cs.due_date) AS next_due,
+                 json_agg(
+                   json_build_object(
+                     'id', cs.id,
+                     'service_name', cs.service_name,
+                     'short_name', cs.short_name,
+                     'status', cs.status,
+                     'priority', cs.priority,
+                     'service_type', cs.service_type,
+                     'due_date', to_char(cs.due_date, 'YYYY-MM-DD'),
+                     'vendor_name', cs.vendor_name,
+                     'outsourced_amount', cs.outsourced_amount::float8,
+                     'my_amount', cs.my_amount::float8,
+                     'total_amount', cs.total_amount::float8
+                   )
+                   ORDER BY (cs.due_date IS NULL) ASC, cs.due_date ASC,
+                     CASE cs.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END ASC
+                 ) AS services
+          FROM clients c
+          JOIN client_services cs ON cs.client_id = c.id
           WHERE c.status = 'active' AND cs.status IN ('open', 'in_progress')
-          ORDER BY
-            (cs.due_date IS NULL) ASC,
-            cs.due_date ASC,
-            CASE cs.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END ASC
-          LIMIT 14
+          GROUP BY c.id, c.name, c.business_name
+          ORDER BY (min(cs.due_date) IS NULL) ASC, min(cs.due_date) ASC
+          LIMIT 10
         `),
         query(`
           SELECT cs.id, cs.service_name, cs.status,
@@ -128,7 +138,46 @@ router.get(
     const statusCounts = { active: 0, completed: 0, archived: 0 };
     for (const row of clientCounts.rows) statusCounts[row.status] = row.count;
 
-    const priorities = priorityRows.rows.map(enrichWork);
+    // Flatten the grouped rows back into per-service items. The flat list keeps
+    // powering the stat filters and counts; the grouped list drives the new
+    // collapsible client view. Both come from the same query, so they can never
+    // disagree.
+    const priorities = [];
+    const clientGroups = priorityRows.rows.map((group) => {
+      const services = (group.services || []).map((service) => {
+        const enriched = enrichWork({
+          ...service,
+          client_id: group.client_id,
+          client_name: group.client_name,
+          business_name: group.business_name
+        });
+        priorities.push(enriched);
+        return enriched;
+      });
+      const counts = {
+        overdue: services.filter((item) => item.bucket === 'overdue').length,
+        today: services.filter((item) => item.bucket === 'today').length
+      };
+      const nextDue = enrichWork({
+        due_date: group.next_due ? String(group.next_due).slice(0, 10) : null
+      });
+      return {
+        client_id: group.client_id,
+        client_name: group.client_name,
+        business_name: group.business_name,
+        services,
+        service_count: services.length,
+        overdue_count: counts.overdue,
+        due_today_count: counts.today,
+        next_due: group.next_due ? String(group.next_due).slice(0, 10) : null,
+        next_due_label: nextDue.due_label,
+        next_due_tone: nextDue.due_tone,
+        // Groups holding anything overdue or due today start expanded so urgent
+        // work is never hidden behind a click.
+        default_open: counts.overdue > 0 || counts.today > 0,
+        total_amount: services.reduce((sum, item) => sum + (Number(item.total_amount) || 0), 0)
+      };
+    });
     const outsourcedToday = outsourcedRows.rows.map((row) => {
       const enriched = enrichWork(row);
       return {
@@ -149,6 +198,7 @@ router.get(
         vendor_pending: Number(work.vendor_pending) || 0
       },
       priorities,
+      client_groups: clientGroups,
       urgent: priorities.filter((item) => item.bucket === 'overdue'),
       due_today: priorities.filter((item) => item.bucket === 'today'),
       due_week: priorities.filter((item) => item.bucket === 'week'),
