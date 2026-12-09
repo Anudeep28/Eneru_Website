@@ -11,6 +11,7 @@ import {
 } from './ui.js';
 import dashboardView from './views/dashboard.js';
 import clientsView from './views/clients.js';
+import leadsBoardView from './views/leads-board.js';
 import clientDetailView from './views/client-detail.js';
 import clientFormView from './views/client-form.js';
 import usageView from './views/usage.js';
@@ -21,6 +22,7 @@ import { createCommandPalette } from './palette.js';
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', href: '#/dashboard', route: 'dashboard' },
   { id: 'clients', label: 'Clients', icon: 'users', href: '#/clients', route: 'clients' },
+  { id: 'leads', label: 'Leads', icon: 'target', href: '#/leads', route: 'leads' },
   { id: 'history', label: 'History', icon: 'folder', href: '#/history', route: 'history' },
   { id: 'usage', label: 'Usage & costs', icon: 'chart', href: '#/usage', route: 'usage' },
   { id: 'notifications', label: 'Messages', icon: 'bell', href: '#/notifications', route: 'notifications' },
@@ -38,6 +40,7 @@ const BOTTOM_ITEMS = [
 const ROUTES = [
   { name: 'dashboard', pattern: /^\/?dashboard\/?$/, title: 'Dashboard', view: dashboardView },
   { name: 'clients', pattern: /^\/?clients\/?$/, title: 'Clients', view: clientsView },
+  { name: 'leads', pattern: /^\/?leads\/?$/, title: 'Leads', view: leadsBoardView },
   { name: 'client-new', pattern: /^\/?clients\/new\/?$/, title: 'New client', view: clientFormView },
   { name: 'client-detail', pattern: /^\/?clients\/([0-9a-f-]{36})\/?$/i, title: 'Client', view: clientDetailView },
   { name: 'history', pattern: /^\/?history\/?$/, title: 'Completed history', view: clientsView, props: { status: 'completed', history: true } },
