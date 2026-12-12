@@ -142,6 +142,14 @@ async function main() {
     assert(health.status === 200 && health.json.database === 'connected', 'health check failed');
     pass('health endpoint reports PostgreSQL connected');
 
+    const privacy = await request('/privacy');
+    assert(privacy.status === 200, `privacy page expected 200, got ${privacy.status}`);
+    assert(/Privacy\s*<em>policy/i.test(privacy.text), 'privacy page content missing');
+    assert(privacy.text.includes('https://www.eneruopc.in/privacy'), 'privacy page canonical URL missing');
+    const privacyRedirect = await request('/privacy-policy');
+    assert(privacyRedirect.status === 301, `privacy redirect expected 301, got ${privacyRedirect.status}`);
+    pass('privacy policy served at /privacy (legacy URL redirects)');
+
     const session0 = await request('/api/auth/session');
     assert(session0.json.authenticated === false, 'fresh session was authenticated');
     assert(cookies.get('vc_csrf'), 'CSRF cookie not issued');

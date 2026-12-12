@@ -1998,6 +1998,11 @@ dialog[open] { animation: dialogIn 0.32s var(--ease) both; }
   line-height: 1.6;
   color: var(--muted-2);
 }
+.form-consent a {
+  color: var(--violet-soft);
+  border-bottom: 1px solid rgba(185, 166, 255, 0.35);
+}
+.form-consent a:hover { color: var(--cyan-soft); border-color: var(--cyan); }
 .enquiry.is-sent > :not(.enquiry-success) { display: none; }
 .enquiry-success {
   padding: 26px 22px;

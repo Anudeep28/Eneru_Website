@@ -93,6 +93,8 @@ Details worth knowing:
 
 The chapter copy, capabilities, stack, use cases, process, proof band, commercial model, FAQ and contact details all live in `public/site/js/data.js`. Edit that one file to change what the site says; the interface and the 3D world both read from it.
 
+**Privacy policy:** live at **`/privacy`** (canonical `https://www.eneruopc.in/privacy`), linked from the footer, the enquiry consent line and the CRM sign-in page. It is a standalone, JavaScript-free page in `public/site/privacy.html` using `public/site/css/legal.css`; `privacy-policy` and `privacy.html` redirect to the canonical URL. Update the effective date and any retention/practice details in that file after a legal review.
+
 **Set the WhatsApp number** in `data.js` → `contact.whatsapp` (international format, digits only, e.g. `9198…`). While it is empty the site shows the form CTA and hides WhatsApp links. Also set the business phone in **CRM → Settings → Business profile** so quotations match.
 
 ### How a website enquiry reaches you
@@ -135,6 +137,7 @@ The chapter copy, capabilities, stack, use cases, process, proof band, commercia
 | ![Arrival](docs/screenshots/site-01-arrival.png) | ![The model](docs/screenshots/site-model-line-item.png) |
 | ![Capabilities](docs/screenshots/site-03-capabilities.png) | ![Contact](docs/screenshots/site-07-contact.png) |
 | ![Proof band](docs/screenshots/site-proof.png) | ![Commercial model](docs/screenshots/site-engagement.png) |
+| ![Privacy policy](docs/screenshots/site-privacy.png) | ![FAQ](docs/screenshots/site-faq.png) |
 
 ---
 
@@ -262,7 +265,9 @@ Development helpers (need Chrome installed):
 public/
   site/                 the public 3D website (eneruopc.in)
     index.html          seven chapters, proof/engagement bands, FAQ, enquiry form
+    privacy.html        privacy policy (canonical: /privacy)
     css/site.css        design system, layout, responsive, reduced motion, print
+    css/legal.css       standalone legal-page styling (no JavaScript)
     js/data.js          capabilities, stack, use cases, process, proof, FAQ, contact
     js/stage.js         Three.js world: seven rooms, geometry, textures, camera
     js/main.js          DOM population, dialogs, estimate example, tour, enquiry form
@@ -324,3 +329,5 @@ Stack: Node.js 22, Express 4, PostgreSQL 17, vanilla ES modules (no build step),
 6. Remove sample data from **Settings → Data** before entering real clients.
 7. Set `APP_URL` to the public URL (`https://www.eneruopc.in`).
 8. Take a first backup and put a weekly backup reminder in place.
+9. Review the **privacy policy** at `/privacy` (effective date, retention, providers) and have it checked against your legal obligations before publishing widely; update it whenever practices change.
+10. Use `https://www.eneruopc.in/privacy` wherever a privacy policy URL is requested (business listings, WhatsApp Business, email signatures, app stores).

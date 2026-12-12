@@ -11,6 +11,7 @@
     "site-proof.png",
     "site-engagement.png",
     "site-faq.png",
+    "site-privacy.png",
     "site-enquiry-success.png",
     "site-model-average.png",
     "site-model-line-item.png",
@@ -22,13 +23,15 @@
     "site-tablet-contact.png",
     "site-tablet-proof.png",
     "site-tablet-faq.png",
+    "site-tablet-privacy.png",
     "site-mobile-arrival.png",
     "site-mobile-menu.png",
     "site-mobile-model.png",
     "site-mobile-capabilities.png",
     "site-mobile-contact.png",
     "site-mobile-proof.png",
-    "site-mobile-faq.png"
+    "site-mobile-faq.png",
+    "site-mobile-privacy.png"
   ],
   "checks": [
     [
@@ -131,6 +134,14 @@
       true
     ],
     [
+      "enquiry consent links to the privacy policy",
+      true
+    ],
+    [
+      "footer links to the privacy policy",
+      true
+    ],
+    [
       "chapter 1 heading visible",
       true
     ],
@@ -166,6 +177,25 @@
       "FAQ item opens with an answer",
       true,
       "257 chars"
+    ],
+    [
+      "privacy page reachable at /privacy",
+      true,
+      "HTTP 200"
+    ],
+    [
+      "privacy page heading and canonical URL",
+      true,
+      "Privacy policy."
+    ],
+    [
+      "privacy content complete (sections, effective date, contact)",
+      true,
+      "15 sections"
+    ],
+    [
+      "privacy page has no horizontal overflow",
+      true
     ],
     [
       "enquiry form posts to the public API",
@@ -305,6 +335,8 @@
       "Proof",
       "How we work"
     ],
+    "consentHref": "/privacy",
+    "footerPrivacyHref": "/privacy",
     "stairTitle": "Intelligence,engineered.",
     "fontsReady": "loaded",
     "montserrat": true,

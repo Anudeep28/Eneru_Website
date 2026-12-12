@@ -29,6 +29,9 @@ export function createApp() {
   app.use(csrfCookieMiddleware);
   app.use(express.json({ limit: '1mb' }));
 
+  // Canonical privacy URL (and the legacy variants point at it).
+  app.get(['/privacy-policy', '/privacy.html'], (_req, res) => res.redirect(301, '/privacy'));
+
   // Static assets never need a session lookup.
   //
   // Cache policy: JS and CSS are served with ETag-backed `no-cache`, not a
@@ -133,6 +136,15 @@ export function createApp() {
     res.sendFile(siteIndex(), (error) => (error ? next(error) : undefined));
   });
   app.get('/site', (_req, res) => res.redirect(301, '/'));
+
+  // Privacy policy — a stable, linkable URL for forms, business listings,
+  // WhatsApp profiles and email footers.
+  app.get('/privacy', (req, res, next) => {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.sendFile(path.join(config.root, 'public', 'site', 'privacy.html'), (error) =>
+      error ? next(error) : undefined
+    );
+  });
 
   // CRM app shell.
   // Rewrite asset URLs with a content hash so a phone that cached an older

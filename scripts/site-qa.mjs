@@ -86,6 +86,10 @@ try {
       faqItems: document.querySelectorAll('#faq-list .faq__item').length,
       bands: document.querySelectorAll('.band').length,
       navLabels: Array.from(document.querySelectorAll('.topnav a')).map((a) => a.textContent.trim()),
+      consentHref: document.querySelector('.form-consent a')?.getAttribute('href'),
+      footerPrivacyHref: Array.from(document.querySelectorAll('.footer-bottom a'))
+        .find((a) => /privacy/i.test(a.textContent))
+        ?.getAttribute('href'),
       stairTitle: document.getElementById('arrival-title')?.textContent?.trim(),
       fontsReady: document.fonts ? document.fonts.status : 'unknown',
       montserrat: document.fonts ? document.fonts.check('300 16px Montserrat') : false,
@@ -133,6 +137,8 @@ try {
   report.checks.push(['engagement band: three steps', facts.engagementSteps === 3]);
   report.checks.push(['FAQ lists six questions', facts.faqItems === 6]);
   report.checks.push(['two editorial bands present', facts.bands === 2]);
+  report.checks.push(['enquiry consent links to the privacy policy', facts.consentHref === '/privacy']);
+  report.checks.push(['footer links to the privacy policy', facts.footerPrivacyHref === '/privacy']);
 
   const chapters = ['arrival', 'model', 'capabilities', 'sectors', 'stack', 'process', 'contact'];
   for (let i = 0; i < chapters.length; i += 1) {
@@ -189,6 +195,33 @@ try {
   report.checks.push(['FAQ item opens with an answer', faqState.open && faqState.answer > 20, `${faqState.answer} chars`]);
   await page.locator('#faq').screenshot({ path: path.join(OUT, 'site-faq.png') });
   report.screens.push('site-faq.png');
+
+  // Privacy policy: stable URL, canonical metadata and complete content
+  const privacyResponse = await page.goto(`${BASE}/privacy`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(700);
+  const privacy = await page.evaluate(() => ({
+    title: document.title,
+    h1: document.querySelector('h1')?.textContent?.trim() || '',
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+    sections: document.querySelectorAll('main section').length,
+    hasEffective: /Effective\s+\d{1,2}\s+\w+\s+\d{4}/i.test(document.body.innerText),
+    hasContact: document.body.innerText.includes('bhagyashree@eneruopc.in'),
+    overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }));
+  report.checks.push(['privacy page reachable at /privacy', privacyResponse.status() === 200, `HTTP ${privacyResponse.status()}`]);
+  report.checks.push([
+    'privacy page heading and canonical URL',
+    /Privacy/i.test(privacy.h1) && privacy.canonical === 'https://www.eneruopc.in/privacy',
+    privacy.h1
+  ]);
+  report.checks.push([
+    'privacy content complete (sections, effective date, contact)',
+    privacy.sections >= 10 && privacy.hasEffective && privacy.hasContact,
+    `${privacy.sections} sections`
+  ]);
+  report.checks.push(['privacy page has no horizontal overflow', privacy.overflowX <= 2]);
+  await page.screenshot({ path: path.join(OUT, 'site-privacy.png') });
+  report.screens.push('site-privacy.png');
 
   // Public enquiry → CRM lead, end to end, then clean up through the API.
   const stamp = String(Date.now()).slice(-7);
@@ -393,6 +426,10 @@ try {
     await p.waitForTimeout(1200);
     await p.locator('#faq').screenshot({ path: path.join(OUT, `site-${label}-faq.png`) });
     report.screens.push(`site-${label}-faq.png`);
+    await p.goto(`${BASE}/privacy`, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(700);
+    await p.screenshot({ path: path.join(OUT, `site-${label}-privacy.png`) });
+    report.screens.push(`site-${label}-privacy.png`);
     log(`captured ${label} screens`);
     await ctx.close();
   }

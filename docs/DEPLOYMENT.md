@@ -11,6 +11,7 @@ The server publishes both surfaces on the same origin, so **www.eneruopc.in** ne
 | Path | Served |
 | --- | --- |
 | `/`, `/site/*` | The public 3D company website and its assets |
+| `/privacy` | Privacy policy (canonical legal URL; `/privacy-policy` redirects here) |
 | `/login` | CRM sign-in (the site's top-right Login button links here) |
 | `/app`, `/crm` | The CRM workspace (session required) |
 | `/q/<token>`, `/q/<token>/pdf` | Public quotation page and PDF for clients |

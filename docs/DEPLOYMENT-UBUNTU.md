@@ -301,6 +301,7 @@ sudo certbot renew --dry-run
 ```bash
 curl -I https://www.eneruopc.in/
 curl -fsS https://www.eneruopc.in/api/health
+curl -fsS https://www.eneruopc.in/privacy >/dev/null && echo "privacy policy OK"
 curl -I https://eneruopc.in/          # expect 301 to www
 ```
 
@@ -309,6 +310,7 @@ Open:
 | URL | Expected |
 | --- | --- |
 | <https://www.eneruopc.in/> | the 3D website |
+| <https://www.eneruopc.in/privacy> | privacy policy (canonical legal URL) |
 | <https://www.eneruopc.in/login> | CRM sign-in (`anudeep@eneruopc.in` + the password from `.env`) |
 | <https://www.eneruopc.in/app> | dashboard after sign-in |
 
