@@ -306,11 +306,13 @@ export default {
       const n = data.settings.notifications || {};
       const providers = data.system.providers || {};
       const baseUrl = describeBaseUrl(data.system.appUrl || '');
+      const telegramIds = Array.isArray(n.telegram_chat_ids) ? n.telegram_chat_ids.join(', ') : '';
       return html`
         <div class="stack-lg">
           <div class="provider-grid">
             ${providerCard({ title: 'Email delivery', iconName: 'mail', info: providers.email })}
             ${providerCard({ title: 'WhatsApp delivery', iconName: 'whatsapp', info: providers.whatsapp })}
+            ${providerCard({ title: 'Telegram alerts', iconName: 'send', info: providers.telegram })}
           </div>
 
           <div class="callout callout-warning">
@@ -352,6 +354,61 @@ export default {
                 <span class="switch-track"></span>
               </label>
             </div>
+            <div class="template-section">
+              <div class="template-head">
+                <span class="template-badge">Telegram alerts</span>
+                <p class="muted small">Real-time team alerts on your phone.</p>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>Enable Telegram alerts</strong>
+                  <p class="hint">Requires TELEGRAM_CRM_BOT_TOKEN in .env.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="n-telegram-enabled" ${n.telegram_enabled === true ? 'checked' : ''}>
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="field">
+                <label for="n-telegram-chat-ids">Chat IDs</label>
+                <input class="input" id="n-telegram-chat-ids" value="${telegramIds}" placeholder="123456789, -1001234567890">
+                <p class="hint">Your Telegram user ID, or a group ID starting with a minus. Message the bot once first so it can reach you.</p>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>New website enquiries</strong>
+                  <p class="hint">Instant alert when a form submission becomes a lead.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="n-telegram-enquiry" ${n.telegram_alert_enquiries !== false ? 'checked' : ''}>
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>Lead follow-up digest</strong>
+                  <p class="hint">Mirror the reminder email on the same schedule.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="n-telegram-leads" ${n.telegram_alert_lead_digest !== false ? 'checked' : ''}>
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>Daily due digest</strong>
+                  <p class="hint">Once a day at the reminder hour: services and tasks overdue or due today.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="n-telegram-due" ${n.telegram_alert_due_digest !== false ? 'checked' : ''}>
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-outline" type="button" id="telegram-test">${icon('send')} Send test alert</button>
+              </div>
+            </div>
+
             <div class="form-actions">
               <button class="btn btn-primary" type="submit">${icon('check')} Save notification switches</button>
             </div>
@@ -698,7 +755,16 @@ export default {
             notifications: {
               notify_welcome_on_create: root.querySelector('#n-welcome').checked,
               notify_on_completion: root.querySelector('#n-completion').checked,
-              notify_thank_you_on_completion: root.querySelector('#n-thankyou').checked
+              notify_thank_you_on_completion: root.querySelector('#n-thankyou').checked,
+              telegram_enabled: root.querySelector('#n-telegram-enabled').checked,
+              telegram_chat_ids: root
+                .querySelector('#n-telegram-chat-ids')
+                .value.split(',')
+                .map((value) => value.trim())
+                .filter(Boolean),
+              telegram_alert_enquiries: root.querySelector('#n-telegram-enquiry').checked,
+              telegram_alert_lead_digest: root.querySelector('#n-telegram-leads').checked,
+              telegram_alert_due_digest: root.querySelector('#n-telegram-due').checked
             }
           };
           try {
@@ -737,6 +803,23 @@ export default {
               </div>
             `.toString();
             toast('Test message processed.', notification.status === 'failed' ? 'error' : 'success');
+          } catch (error) {
+            toast(error.message, 'error');
+          } finally {
+            button.disabled = false;
+          }
+        });
+
+        root.querySelector('#telegram-test')?.addEventListener('click', async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            const response = await api('/settings/test-telegram', { method: 'POST' });
+            const alert = response.alert || {};
+            toast(
+              alert.status === 'sent' ? 'Telegram test sent.' : `Telegram: ${alert.error || alert.status || 'queued'}`,
+              alert.status === 'sent' ? 'success' : 'error'
+            );
           } catch (error) {
             toast(error.message, 'error');
           } finally {

@@ -269,7 +269,20 @@ export const settingsSchema = z.object({
       thank_you_whatsapp: text(4000).optional(),
       notify_welcome_on_create: z.boolean().optional(),
       notify_on_completion: z.boolean().optional(),
-      notify_thank_you_on_completion: z.boolean().optional()
+      notify_thank_you_on_completion: z.boolean().optional(),
+      telegram_enabled: z.boolean().optional(),
+      telegram_chat_ids: z
+        .array(
+          z
+            .string()
+            .trim()
+            .regex(/^-?\d{3,24}$/, 'Telegram chat IDs are numeric, e.g. 123456789 or -1001234567890.')
+        )
+        .max(20)
+        .optional(),
+      telegram_alert_enquiries: z.boolean().optional(),
+      telegram_alert_lead_digest: z.boolean().optional(),
+      telegram_alert_due_digest: z.boolean().optional()
     })
     .optional()
 });

@@ -2,6 +2,7 @@ import config from '../config.js';
 import { query, queryOne } from '../db.js';
 import { getSettings } from './settings.js';
 import { sendEmail, renderEmailHtml } from '../providers/email.js';
+import { queueTeamAlert, telegramSettings, maybeSendDueDigest } from './team-alerts.js';
 import { logActivity } from './activity.js';
 import { formatDate } from './util.js';
 
@@ -142,7 +143,9 @@ function leadLine(lead) {
 async function sendDigest(leads, { intervalDays, maxNudges, hour, utcOffset } = {}) {
   const settings = await getSettings({ fresh: true });
   const team = reminderSettings(settings);
-  if (team.recipients.length === 0) return 0;
+  const telegram = telegramSettings(settings);
+  const telegramLeadDigest = telegram.enabled && telegram.events.leadDigest && telegram.chatIds.length > 0;
+  if (team.recipients.length === 0 && !telegramLeadDigest) return 0;
 
   const stale = leads.filter((lead) => lead.follow_up_count + 1 >= maxNudges);
   const title = stale.length && stale.length === leads.length
@@ -182,6 +185,25 @@ Open the CRM → Clients → Leads to record what was discussed, reschedule the 
       console.error(`[reminders] digest to ${recipient} failed:`, error.message);
     }
   }
+
+  // Mirror the digest into Telegram. Queueing counts as accepted: the outbox
+  // retries on its own, and a Telegram-only setup must still advance the clock.
+  if (telegramLeadDigest) {
+    try {
+      const today = new Date(Date.now() + team.utcOffset * 3_600_000).toISOString().slice(0, 10);
+      const telegramBody = `CRM: ${leads.length} lead${leads.length === 1 ? '' : 's'} awaiting follow-up\n\n${lines}${staleNote}\n\nOpen the CRM: ${config.appUrl}/app#/clients`;
+      const queued = await queueTeamAlert({
+        kind: 'lead_digest',
+        body: telegramBody,
+        dedupeKey: `lead:${today}`,
+        settings
+      });
+      if (queued.length > 0) accepted.push('telegram');
+    } catch (error) {
+      console.error('[reminders] Telegram digest queue failed:', error.message);
+    }
+  }
+
   if (accepted.length === 0) return 0;
 
   // Stamp every lead we just reported on, advancing the clock to the next
@@ -215,7 +237,18 @@ Open the CRM → Clients → Leads to record what was discussed, reschedule the 
 export async function runReminderSweep() {
   const settings = await getSettings({ fresh: true });
   const team = reminderSettings(settings);
-  if (!team.enabled || team.recipients.length === 0) return { sent: 0, leads: 0 };
+  const telegram = telegramSettings(settings);
+
+  // The daily due digest is independent of the lead-reminder switch: it has
+  // its own enable toggle and dedupe key, and shares the same send hour.
+  await maybeSendDueDigest({ settings }).catch((error) =>
+    console.error('[reminders] due digest failed:', error.message)
+  );
+
+  if (!team.enabled) return { sent: 0, leads: 0 };
+  if (team.recipients.length === 0 && !(telegram.enabled && telegram.events.leadDigest && telegram.chatIds.length > 0)) {
+    return { sent: 0, leads: 0 };
+  }
 
   // Only send inside the configured local hour (default 10:00 IST). The sweep
   // still runs every 10 min; it just stays quiet outside the window.

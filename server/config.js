@@ -71,6 +71,9 @@ export const config = {
       from: env.TWILIO_WHATSAPP_FROM || ''
     }
   },
+  telegram: {
+    botToken: env.TELEGRAM_CRM_BOT_TOKEN || ''
+  },
   defaultCountryCode: (env.DEFAULT_COUNTRY_CODE || '91').replace(/\D/g, '')
 };
 

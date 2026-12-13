@@ -198,7 +198,12 @@ With gratitude,
     reminder_max_nudges: 5,
     reminder_hour: 10,
     reminder_utc_offset: 5.5,
-    reminder_recipients: ['bhagyashree@eneruopc.in', 'patilanudeep28@gmail.com']
+    reminder_recipients: ['bhagyashree@eneruopc.in', 'patilanudeep28@gmail.com'],
+    telegram_enabled: false,
+    telegram_chat_ids: [],
+    telegram_alert_enquiries: true,
+    telegram_alert_lead_digest: true,
+    telegram_alert_due_digest: true
   }
 };
 

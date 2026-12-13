@@ -10,6 +10,7 @@ import { securityHeaders, csrfCookieMiddleware, csrfProtection, rateLimit, error
 import { attachSession } from './lib/middleware.js';
 import { startNotificationWorker } from './lib/notify.js';
 import { startReminderWorker } from './lib/reminders.js';
+import { startTeamAlertWorker } from './lib/team-alerts.js';
 import { deleteExpiredSessions } from './lib/auth.js';
 import authRoutes from './routes/auth.js';
 import clientRoutes, { servicesRouter, softwareRouter, tasksRouter, purchasesRouter, journalRouter } from './routes/clients.js';
@@ -270,6 +271,7 @@ export async function startServer() {
 
   startNotificationWorker();
   startReminderWorker();
+  startTeamAlertWorker();
   await deleteExpiredSessions().catch(() => {});
   const cleanup = setInterval(() => deleteExpiredSessions().catch(() => {}), 60 * 60_000);
   cleanup.unref?.();

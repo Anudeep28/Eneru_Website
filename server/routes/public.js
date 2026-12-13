@@ -12,6 +12,7 @@ import { getQuoteDataByToken } from '../lib/quote-data.js';
 import { getSettings } from '../lib/settings.js';
 import { logActivity } from '../lib/activity.js';
 import { sendEmail } from '../providers/email.js';
+import { queueTeamAlert, telegramSettings } from '../lib/team-alerts.js';
 import { renderQuoteHtml, buildQuotePdf } from '../lib/quote-document.js';
 import config from '../config.js';
 
@@ -186,6 +187,40 @@ apiPublicRouter.post(
       } catch (error) {
         console.error('[enquiry] owner alert failed:', error.message);
       }
+    }
+
+    // Real-time Telegram alert for the team (best effort, same rule: an alert
+    // failure must never lose the lead). Dedupe per client so a retried webhook
+    // cannot double-message.
+    try {
+      const telegram = telegramSettings(settings);
+      if (telegram.enabled && telegram.events.enquiry && telegram.chatIds.length > 0) {
+        const alertBody = [
+          'New website enquiry',
+          '',
+          `Name: ${client.name}`,
+          client.business_name ? `Business: ${client.business_name}` : '',
+          `Mobile: ${client.mobile}`,
+          `Email: ${client.email || '—'}`,
+          `Interest: ${payload.interest || '—'}`,
+          `Data: ${payload.data_place || '—'}`,
+          '',
+          'Problem:',
+          String(payload.message || '').slice(0, 400),
+          '',
+          `Open in the CRM: ${config.appUrl}/app#/clients/${client.id}`
+        ]
+          .filter(Boolean)
+          .join('\n');
+        await queueTeamAlert({
+          kind: 'enquiry',
+          body: alertBody,
+          dedupeKey: `enquiry:${client.id}`,
+          settings
+        });
+      }
+    } catch (error) {
+      console.error('[enquiry] Telegram alert failed:', error.message);
     }
 
     res.status(201).json({ ok: true, duplicate: false });
